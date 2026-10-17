@@ -446,6 +446,48 @@ public sealed class UiPresentationTests
         Assert.Contains("TargetName=\"Chrome\" Property=\"BorderThickness\" Value=\"2\"", pickerXaml, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void InteractiveTemplatesExposeDisabledAndPressFeedbackStates()
+    {
+        XElement window = Assert.IsType<XElement>(LoadXaml("MainWindow.xaml").Root);
+        string windowXaml = window.ToString(SaveOptions.DisableFormatting);
+        string consentXaml = LoadXaml("ConsentWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string gamepadXaml = LoadXaml("GamepadConfirmationWindow.xaml").ToString(SaveOptions.DisableFormatting);
+
+        Assert.Contains("TargetName=\"CaptionButtonBackground\" Property=\"Opacity\" Value=\"0.4\"", windowXaml, StringComparison.Ordinal);
+
+        XElement navigationTemplate = window.Descendants(Presentation + "ControlTemplate")
+            .Single(element => (string?)element.Attribute("TargetType") == "TabItem");
+        XElement navigationTriggers = navigationTemplate.Elements(Presentation + "ControlTemplate.Triggers").Single();
+        string navigationTriggerMarkup = navigationTriggers.ToString(SaveOptions.DisableFormatting);
+        Assert.Contains("RoutedEvent=\"PreviewMouseDown\"", navigationTriggerMarkup, StringComparison.Ordinal);
+        Assert.Contains("RoutedEvent=\"PreviewMouseUp\"", navigationTriggerMarkup, StringComparison.Ordinal);
+        Assert.Contains("RoutedEvent=\"MouseLeave\"", navigationTriggerMarkup, StringComparison.Ordinal);
+        XElement navigationPress = navigationTriggers.Elements(Presentation + "EventTrigger")
+            .Single(trigger => (string?)trigger.Attribute("RoutedEvent") == "PreviewMouseDown");
+        Assert.Contains("NavigationChrome", navigationPress.ToString(SaveOptions.DisableFormatting), StringComparison.Ordinal);
+
+        Assert.Contains("TargetName=\"ButtonChrome\" Property=\"Opacity\" Value=\"0.4\"", consentXaml, StringComparison.Ordinal);
+        Assert.Contains("TargetName=\"ButtonChrome\" Property=\"Opacity\" Value=\"0.4\"", gamepadXaml, StringComparison.Ordinal);
+        Assert.Contains("Property=\"IsEnabled\" Value=\"False\"", consentXaml, StringComparison.Ordinal);
+        Assert.Contains("Property=\"IsEnabled\" Value=\"False\"", gamepadXaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThemeChoiceButtonsShowTheActiveTheme()
+    {
+        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string code = File.ReadAllText(Path.Combine(
+            FindRepositoryRoot(), "src", "InputTracker.App", "MainWindow.xaml.cs"));
+
+        Assert.Contains("x:Name=\"LightThemeButton\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"DarkThemeButton\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("LightThemeButton.Style = (Style)FindResource(", code, StringComparison.Ordinal);
+        Assert.Contains("DarkThemeButton.Style = (Style)FindResource(", code, StringComparison.Ordinal);
+        Assert.Contains("theme == UiThemeKind.Light ? \"SoftButtonStyle\" : \"QuietButtonStyle\"", code, StringComparison.Ordinal);
+        Assert.Contains("theme == UiThemeKind.Dark ? \"SoftButtonStyle\" : \"QuietButtonStyle\"", code, StringComparison.Ordinal);
+    }
+
     private static XDocument LoadXaml(string fileName) =>
         XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App", fileName));
 

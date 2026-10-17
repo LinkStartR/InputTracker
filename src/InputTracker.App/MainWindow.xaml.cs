@@ -235,6 +235,10 @@ public partial class MainWindow : Window
         ThemeStatusText.Text = theme == UiThemeKind.Dark
             ? "当前为深色主题。"
             : "当前为浅色主题。";
+        LightThemeButton.Style = (Style)FindResource(
+            theme == UiThemeKind.Light ? "SoftButtonStyle" : "QuietButtonStyle");
+        DarkThemeButton.Style = (Style)FindResource(
+            theme == UiThemeKind.Dark ? "SoftButtonStyle" : "QuietButtonStyle");
     }
 
     private void ChangeStartup(bool enable)

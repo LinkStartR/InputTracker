@@ -133,6 +133,10 @@
                                 <Setter TargetName="CaptionButtonBackground" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                 <Setter TargetName="CaptionButtonBackground" Property="BorderThickness" Value="2" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="CaptionButtonBackground" Property="Opacity" Value="0.4" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -458,6 +462,33 @@
                             <Trigger Property="Tag" Value="DataTools"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE74E;" /></Trigger>
                             <Trigger Property="Tag" Value="Settings"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE713;" /></Trigger>
                             <Trigger Property="Tag" Value="Privacy"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE72E;" /></Trigger>
+                            <EventTrigger RoutedEvent="PreviewMouseDown">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="NavigationChrome"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0.7" Duration="0:0:0" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                            <EventTrigger RoutedEvent="PreviewMouseUp">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="NavigationChrome"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                            <EventTrigger RoutedEvent="MouseLeave">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="NavigationChrome"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="NavigationChrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                 <Setter TargetName="NavigationChrome" Property="BorderThickness" Value="2" />
@@ -1424,8 +1455,8 @@
                                                    Foreground="{DynamicResource SecondaryTextBrush}" />
                                     </StackPanel>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource SoftButtonStyle}" Click="LightThemeButton_Click" Content="浅色" />
-                                        <Button Click="DarkThemeButton_Click" Content="深色" />
+                                        <Button x:Name="LightThemeButton" Style="{StaticResource SoftButtonStyle}" Click="LightThemeButton_Click" Content="浅色" />
+                                        <Button x:Name="DarkThemeButton" Style="{StaticResource QuietButtonStyle}" Click="DarkThemeButton_Click" Content="深色" />
                                     </WrapPanel>
                                 </Grid>
                             </Border>
