@@ -125,7 +125,7 @@
                     CornerRadius="16" Effect="{StaticResource PickerShadow}">
                 <StackPanel>
                     <TextBlock Text="选择日期范围" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,4,0,14" Text="首尾两天都会计入统计，只按日期筛选。"
+                    <TextBlock Margin="0,4,0,14" Text="含开始和结束当天。"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
 
                     <WrapPanel Margin="0,0,0,16">
@@ -138,9 +138,15 @@
                         <Button x:Name="FourteenDayPresetButton" Width="68" Margin="0,0,6,0"
                                 Style="{StaticResource PickerButtonStyle}" Tag="14"
                                 Click="PresetButton_Click" Content="14 天" />
-                        <Button x:Name="ThirtyDayPresetButton" Width="68"
+                        <Button x:Name="ThirtyDayPresetButton" Width="68" Margin="0,0,6,0"
                                 Style="{StaticResource PickerButtonStyle}" Tag="30"
                                 Click="PresetButton_Click" Content="30 天" />
+                        <Button x:Name="YearPresetButton" Width="78" Margin="0,0,6,0"
+                                Style="{StaticResource PickerButtonStyle}" Tag="Year"
+                                Click="PresetButton_Click" Content="近一年" />
+                        <Button x:Name="AllPresetButton" Width="68"
+                                Style="{StaticResource PickerButtonStyle}" Tag="All"
+                                Click="PresetButton_Click" Content="全部" ToolTip="从最早的记录到今天" />
                     </WrapPanel>
 
                     <Grid>

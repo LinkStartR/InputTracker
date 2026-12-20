@@ -37,6 +37,8 @@ public partial class MainWindow : Window
         _dashboard = dashboard;
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         ViewDateRangePicker.SetRange(today, today, today);
+        ViewDateRangePicker.FirstRecordedDate = () => storage?.FirstRecordedDate(TimeZoneInfo.Local.Id);
+        DataToolsPage.DeletionDateRangePicker.FirstRecordedDate = ViewDateRangePicker.FirstRecordedDate;
 
         _keyboard = KeyboardPage.Configure(dashboard, RefreshDashboardAsync, SetAliasSaving);
         _mouse = MousePage.Configure(dashboard, RefreshDashboardAsync, SetAliasSaving);
@@ -109,12 +111,13 @@ public partial class MainWindow : Window
         StatusDot.SetResourceReference(Border.BackgroundProperty,
             snapshot.Mode == CollectionMode.Collecting ? "RecordingBrush" : "SecondaryTextBrush");
         StatusLabel.Text = snapshot.Label;
-        StatusExplanation.Text = snapshot.Explanation;
+        ResumeButton.Content = snapshot.ResumeLabel;
+        ResumeButton.ToolTip = snapshot.CanRestart ? "重启 InputTracker 并继续记录" : null;
         PrivacyPage.Render(snapshot);
         PauseButton.IsEnabled = snapshot.CanPause;
-        ResumeButton.IsEnabled = snapshot.CanResume;
+        ResumeButton.IsEnabled = snapshot.CanResume || snapshot.CanRestart;
         PauseButton.Visibility = snapshot.CanPause ? Visibility.Visible : Visibility.Collapsed;
-        ResumeButton.Visibility = snapshot.CanResume ? Visibility.Visible : Visibility.Collapsed;
+        ResumeButton.Visibility = snapshot.CanResume || snapshot.CanRestart ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void PauseButton_Click(object sender, RoutedEventArgs e) =>
@@ -279,13 +282,13 @@ public partial class MainWindow : Window
         catch (OperationCanceledException)
         {
         }
-        catch (Exception error)
+        catch (Exception)
         {
             if (_refreshStopped) return;
-            KeyboardPage.Render(KeyboardHeatmapPresentation.Create(_keyboardLayout, []), $"读取失败：{error.Message}");
+            KeyboardPage.Render(KeyboardHeatmapPresentation.Create(_keyboardLayout, []), "读取失败，请刷新");
             MousePage.ShowReadFailure();
             OverviewPage.ShowReadFailure();
-            DashboardRefreshStatusText.Text = $"更新失败 {DateTime.Now:HH:mm:ss} · {error.Message}";
+            DashboardRefreshStatusText.Text = "刷新失败";
         }
         finally
         {
@@ -303,8 +306,10 @@ public partial class MainWindow : Window
 
         KeyboardHeatmapPresentation heatmap = KeyboardHeatmapPresentation.Create(_keyboardLayout, dashboard.Heatmap);
         MouseButtonCounts buttons = dashboard.MouseButtons;
-        KeyboardPage.Render(heatmap,
-            $"按键 {dashboard.TotalPressCount:N0} 次，累计按住 {dashboard.TotalHoldDurationMicroseconds / 1_000_000d:N1} 秒");
+        double seconds = dashboard.TotalHoldDurationMicroseconds / 1_000_000d;
+        string held = seconds >= 3600 ? $"{seconds / 3600:N1} 小时"
+            : seconds >= 60 ? $"{seconds / 60:N1} 分钟" : $"{seconds:N1} 秒";
+        KeyboardPage.Render(heatmap, $"{dashboard.TotalPressCount:N0} 次  ·  按住 {held}");
         MousePage.Render(buttons);
         OverviewPage.Render(dashboard.TotalPressCount, dashboard.TotalHoldDurationMicroseconds,
             heatmap, buttons, _keyboard.SelectedName, _mouse.SelectedName);

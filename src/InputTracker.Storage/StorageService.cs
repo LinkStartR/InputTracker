@@ -203,6 +203,15 @@ public sealed class StorageService : IDisposable
         }
     }
 
+    public DateOnly? FirstRecordedDate(string timeZoneId)
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            return StorageQuery.FirstRecordedDate(_database.Connection, timeZoneId);
+        }
+    }
+
     public StorageKeyboardPeriodResult QueryKeyboardRange(
         DateOnly inclusiveStartDate,
         DateOnly inclusiveEndDate,

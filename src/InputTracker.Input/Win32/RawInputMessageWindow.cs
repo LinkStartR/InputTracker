@@ -318,7 +318,8 @@ internal sealed class RawInputMessageWindow : IRawInputHost
                         timestamp,
                         out input))
                 {
-                    throw new InvalidDataException("Raw keyboard packet did not contain a usable physical scan code.");
+                    // No physical key to count. Keep the other input streams running.
+                    return;
                 }
             }
             else if (raw.Header.Type == RawInputInterop.RimTypeMouse)

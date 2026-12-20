@@ -7,6 +7,22 @@ using System.IO;
 public sealed class AppStorageCoordinatorTests
 {
     [Fact]
+    public async Task KeyboardOverrunSettlesHoldsWithoutForgettingTheDevice()
+    {
+        var store = new FakeWriter(StorageServiceState.Running);
+        var coordinator = new AppStorageCoordinator(store, Guid.NewGuid());
+        var runtime = new RuntimeDeviceId(5);
+        Guid device = Guid.NewGuid();
+        coordinator.MapRuntimeDevice(runtime, device);
+        await coordinator.WriteAsync(CapturedInput.FromBoundary(new AggregationBoundaryEvent(
+            AggregationBoundaryKind.KeyboardOverrun, runtime, PauseReason.None, 10)), CancellationToken.None);
+        await coordinator.WriteAsync(CapturedInput.FromKeyboard(new KeyboardPhysicalEvent(
+            runtime, 30, PhysicalKeyPrefix.None, PhysicalKeyTransition.Down, 11)), CancellationToken.None);
+        Assert.Equal(device, Assert.Single(store.RemovedDevices));
+        Assert.Equal(1, store.KeyboardWrites);
+    }
+
+    [Fact]
     public void StorageMustBeRunningBeforeInputStarts()
     {
         var store = new FakeWriter(StorageServiceState.Created);

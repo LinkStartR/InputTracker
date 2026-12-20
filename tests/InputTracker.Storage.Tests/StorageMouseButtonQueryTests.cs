@@ -27,6 +27,8 @@ public sealed class StorageMouseButtonQueryTests
         }
 
         using StorageService service = StorageService.OpenForTests(layout, new ControllableStorageClock());
+        Assert.Equal(new DateOnly(2026, 9, 9), service.FirstRecordedDate("UTC"));
+        Assert.Null(service.FirstRecordedDate("China Standard Time"));
         StorageMouseButtonPeriodResult result = service.QueryMouseButtonsRange(
             new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 12), "UTC", mouse);
 

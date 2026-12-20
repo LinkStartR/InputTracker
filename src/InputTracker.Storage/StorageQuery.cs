@@ -5,6 +5,23 @@ namespace InputTracker.Storage;
 
 internal static class StorageQuery
 {
+    public static DateOnly? FirstRecordedDate(SqliteConnection connection, string timeZoneId)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT MIN(first_date) FROM (
+                SELECT MIN(capture_local_date) AS first_date FROM keyboard_daily WHERE time_zone_id = $zone
+                UNION ALL
+                SELECT MIN(capture_local_date) FROM mouse_button_daily WHERE time_zone_id = $zone
+                UNION ALL
+                SELECT MIN(capture_local_date) FROM gamepad_daily WHERE time_zone_id = $zone
+            );
+            """;
+        command.Parameters.AddWithValue("$zone", timeZoneId);
+        return command.ExecuteScalar() is string date
+            ? DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+    }
+
     public static StorageKeyboardPeriodResult QueryKeyboardPeriod(
         SqliteConnection connection,
         StoragePeriodKind kind,

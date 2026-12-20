@@ -62,17 +62,8 @@
                                 VerticalAlignment="Center"
                                 Background="{DynamicResource AccentBrush}"
                                 CornerRadius="4" />
-                        <Grid Grid.Column="2" VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StatusLabel" FontSize="14" FontWeight="SemiBold" />
-                            <TextBlock x:Name="StatusExplanation" Grid.Column="1" shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                                       Margin="10,0,12,0" VerticalAlignment="Center" FontSize="13"
-                                       Foreground="{DynamicResource SecondaryTextBrush}"
-                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                        </Grid>
+                        <TextBlock x:Name="StatusLabel" Grid.Column="2" VerticalAlignment="Center"
+                                   FontSize="14" FontWeight="SemiBold" />
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="PauseButton"
                                     Style="{StaticResource SoftButtonStyle}"

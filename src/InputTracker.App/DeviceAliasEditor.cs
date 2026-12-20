@@ -82,7 +82,7 @@ internal sealed class DeviceAliasEditor(
         }
         catch (Exception error)
         {
-            status.Text = $"无法保存设备名称：{error.Message}";
+            status.Text = UserFacingError.Describe(error, "名称未保存，请重试。");
         }
         finally
         {

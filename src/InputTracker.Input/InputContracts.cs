@@ -142,7 +142,8 @@ public enum AggregationBoundaryKind : byte
 {
     Paused,
     DeviceRemoved,
-    Stopping
+    Stopping,
+    KeyboardOverrun
 }
 
 public readonly record struct AggregationBoundaryEvent(

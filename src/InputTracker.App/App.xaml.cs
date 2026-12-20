@@ -24,6 +24,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
     private readonly AppOfflineRestoreLifecycleGate _offlineRestoreLifecycle = new();
     private readonly AppExitSequence _explicitExit = new();
     private Exception? _explicitExitCleanupError;
+    private bool _restartRequested;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -146,6 +147,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             exitApplication: () => TryExplicitExit(window));
 
         window.MinimizeToTrayRequested += (_, _) => window.Hide();
+        _collection.RestartRequested += () => TryExplicitExit(window, restart: true);
         window.ExitRequested += (_, _) => TryExplicitExit(window);
         window.OfflineRestoreRequested += async (_, request) =>
         {
@@ -209,6 +211,23 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
                 _collection,
                 _trayIcon,
                 _singleInstance);
+
+            // The previous writer and the single-instance mutex must both be released first.
+            if (_restartRequested && normalResourceCleanup && Environment.ProcessPath is string path)
+            {
+                try
+                {
+                    using var next = Process.Start(new ProcessStartInfo(path)
+                    {
+                        WorkingDirectory = AppContext.BaseDirectory,
+                        UseShellExecute = false
+                    });
+                }
+                catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    System.Windows.MessageBox.Show("请手动打开 InputTracker。", "重启失败");
+                }
+            }
         }
         finally
         {
@@ -255,7 +274,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
         window.Activate();
     }
 
-    private bool TryExplicitExit(MainWindow window)
+    private bool TryExplicitExit(MainWindow window, bool restart = false)
     {
         InputCaptureService? capture = null;
         PortableSystemEventBridge? systemEvents = null;
@@ -279,6 +298,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             cleanupAsync: () => PrepareExplicitExitResourcesAsync(capture, systemEvents),
             finish: error =>
             {
+                _restartRequested = restart && error is null;
                 _explicitExitCleanupError = error;
                 Shutdown(0);
             });

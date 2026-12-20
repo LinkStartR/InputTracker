@@ -260,7 +260,7 @@ public partial class DataToolsPage : System.Windows.Controls.UserControl
         catch (Exception error)
         {
             if (CanUpdateDataToolsUi())
-                DataToolsStatusText.Text = $"无法开始恢复，数据未更改：{error.Message}";
+                DataToolsStatusText.Text = UserFacingError.Describe(error, "未能恢复备份，数据未更改。");
         }
         finally
         {
@@ -279,7 +279,7 @@ public partial class DataToolsPage : System.Windows.Controls.UserControl
         catch (Exception error)
         {
             if (CanUpdateDataToolsUi())
-                DataToolsStatusText.Text = $"无法完成操作：{error.Message}";
+                DataToolsStatusText.Text = UserFacingError.Describe(error, "操作失败，请检查文件和可用空间。");
         }
         finally
         {

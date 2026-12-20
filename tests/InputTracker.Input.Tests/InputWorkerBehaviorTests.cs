@@ -56,6 +56,30 @@ public sealed class InputWorkerBehaviorTests
     }
 
     [Fact]
+    public async Task OverrunClearsOnlyTheAffectedKeyboardAndTheWorkerContinues()
+    {
+        var counters = new InputPipelineCounters();
+        var queue = new BoundedInputQueue(8, counters);
+        var sink = new RecordingSink();
+        var worker = CreateWorker(queue, counters, sink, new FixedProvider(RawDeviceKind.Keyboard));
+        Task run = worker.Start();
+        Assert.True(queue.TryWrite(new(IngressEventKind.Keyboard, 1, 1, MakeCode: 30)));
+        Assert.True(queue.TryWrite(new(IngressEventKind.Keyboard, 2, 2, MakeCode: 30)));
+        Assert.True(queue.TryWrite(new(IngressEventKind.KeyboardOverrun, 1, 3)));
+        Assert.True(queue.TryWrite(new(IngressEventKind.Keyboard, 1, 4, MakeCode: 30)));
+        Assert.True(queue.TryWrite(new(IngressEventKind.Keyboard, 2, 5, MakeCode: 30)));
+        queue.Complete();
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var keys = sink.Items.Where(item => item.Kind == CapturedInputKind.Keyboard).ToArray();
+        Assert.Equal(new long[] { 1, 2, 4 }, keys.Select(item => item.Keyboard.Timestamp));
+        var reset = Assert.Single(sink.Items, item => item.Kind == CapturedInputKind.AggregationBoundary);
+        Assert.Equal(AggregationBoundaryKind.KeyboardOverrun, reset.Boundary.Boundary);
+        Assert.Equal(keys[0].Keyboard.DeviceId, reset.Boundary.DeviceId);
+        Assert.Equal(keys[0].Keyboard.DeviceId, keys[2].Keyboard.DeviceId);
+    }
+
+    [Fact]
     public async Task ExplicitArrivalIsNotRepeatedBeforeInput()
     {
         var counters = new InputPipelineCounters();

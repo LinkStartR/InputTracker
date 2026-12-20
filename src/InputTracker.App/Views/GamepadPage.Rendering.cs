@@ -62,6 +62,8 @@ public partial class GamepadPage
         GamepadDetectDevicesButton.IsEnabled = _capture is not null
             && GamepadBrandSelector.SelectedItem is string && GamepadLayoutSelector.SelectedItem is not null;
         GamepadCheckButtonsButton.IsEnabled = consented && SelectedGamepad is not null;
+        GamepadSkipButton.Visibility = consented && gamepadCoordinator.IsGamepadCalibrating
+            ? Visibility.Visible : Visibility.Collapsed;
         GamepadSkipButton.IsEnabled = consented && gamepadCoordinator.IsGamepadCalibrating
             && gamepadCoordinator.CurrentCalibrationTarget is not null;
         GamepadSkipButton.Content = gamepadCoordinator.HasGamepadCalibrationCandidate ? "重新操作" : "此键不支持";
@@ -96,15 +98,15 @@ public partial class GamepadPage
             && settings.GamepadCaptureEnabled;
         GamepadEnabledStatusText.Text = !consented ? "尚未授权"
             : hasRestoredCalibration
-                ? $"已加载校准设置 · {(rememberedCaptureEnabled ? "统计已启用" : "统计已停用，配置已保留")} · 等待上次手柄连接"
+                ? $"等待连接 · {(rememberedCaptureEnabled ? "统计已开启" : "统计已关闭")}"
                 : "等待连接";
         GamepadCalibrationStatusText.Text = hasRestoredCalibration
             ? $"已加载 Xbox 布局，已校准 {rememberedConfiguration!.Bindings.Count} 键"
             : gamepadCoordinator.GamepadCalibrationInterrupted ? "连接中断，请重新选择设备并校准" : "尚未校准";
         if (consented && hasRestoredCalibration)
-            GamepadStatusText.Text = $"已加载“{rememberedLabel}”的校准设置，{(rememberedCaptureEnabled ? "统计已开启" : "统计仍处于关闭状态")}。请连接手柄或按任意键唤醒。";
+            GamepadStatusText.Text = $"请连接“{rememberedLabel}”或按键唤醒。";
         else if (consented && noDevices)
-            GamepadStatusText.Text = "未找到手柄。请检查连接，或按任意键唤醒手柄。";
+            GamepadStatusText.Text = "未找到手柄，请连接或按键唤醒。";
     }
 
     private void RenderConnected(AppStorageCoordinator gamepadCoordinator, GamepadDeviceChoice gamepad,
@@ -113,7 +115,7 @@ public partial class GamepadPage
         string deviceStatus = gamepadCoordinator.GetGamepadStatus(gamepad.RuntimeId) ?? "已连接";
         bool restoredConfiguration = config is { Bindings.Count: > 0, Layout: StorageGamepadLayout.Xbox }
             && settings.GamepadDeviceId == gamepad.PersistentDeviceId;
-        GamepadEnabledStatusText.Text = $"{deviceStatus} · {(restoredConfiguration ? "已加载校准设置 · " : string.Empty)}{(config?.Enabled == true ? "统计已启用" : "统计已停用")}";
+        GamepadEnabledStatusText.Text = $"{deviceStatus} · {(config?.Enabled == true ? "统计已启用" : "统计已停用")}";
         bool globallyEnabled = gamepadCoordinator.IsGamepadEnabled(gamepad.RuntimeId);
         GamepadEnableStatsButton.Content = globallyEnabled ? "停用统计" : "启用统计";
         StorageGamepadButton? target = gamepadCoordinator.CurrentCalibrationTarget;
@@ -165,11 +167,11 @@ public partial class GamepadPage
                 : GamepadLayoutModel.CreateXboxLayout(counts, support);
             GamepadTotalText.Text = $"共 {counts.Values.Sum():N0} 次";
         }
-        catch (Exception error)
+        catch (Exception)
         {
             GamepadTotalText.Text = "读取失败";
             GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
-            SetGamepadHighlights([], $"手柄统计读取失败：{error.Message}");
+            SetGamepadHighlights([], "请刷新后重试");
             return;
         }
         GamepadHeatmapItems.ItemsSource = heatmap;
@@ -197,6 +199,7 @@ public partial class GamepadPage
         GamepadManualCalibrationButton.Visibility = Visibility.Visible;
         GamepadManualCalibrationButton.IsEnabled = true;
         GamepadSkipButton.Content = gamepadCoordinator.HasGamepadCalibrationCandidate ? "重新操作" : "此键不支持";
+        GamepadSkipButton.Visibility = Visibility.Visible;
         GamepadSkipButton.IsEnabled = target is not null;
         GamepadStatusText.Text = gamepadCoordinator.GamepadAutomaticCalibrationFeedback
             ?? (awaitingRestingPoint ? "请松开当前扳机并确认松开值。"

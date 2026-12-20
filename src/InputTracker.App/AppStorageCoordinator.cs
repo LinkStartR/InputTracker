@@ -706,6 +706,17 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             case AggregationBoundaryKind.Paused:
                 _storage.Pause(ToStorageReasons(value.PauseReasons), value.Timestamp);
                 break;
+            case AggregationBoundaryKind.KeyboardOverrun:
+                // Storage closes this device's holds. Keep its runtime mapping for the next key.
+                if (value.DeviceId == RuntimeDeviceId.Unattributed)
+                {
+                    if (_unattributedKeyboard is Guid keyboard) _storage.RemoveDevice(keyboard, value.Timestamp);
+                }
+                else if (_devices.TryGetValue(value.DeviceId, out Guid affected))
+                {
+                    _storage.RemoveDevice(affected, value.Timestamp);
+                }
+                break;
             case AggregationBoundaryKind.DeviceRemoved:
                 if (_devices.TryGetValue(value.DeviceId, out Guid mapped))
                 {

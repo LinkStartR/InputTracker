@@ -56,6 +56,14 @@ internal sealed class DateRangeCalendarState
         _selectionAnchor = null;
     }
 
+    public void ApplyYear() => ApplyPreset(MaximumDate.DayNumber - MaximumDate.AddYears(-1).DayNumber);
+
+    public void ApplyAll(DateOnly? firstRecordedDate)
+    {
+        DateOnly first = firstRecordedDate is DateOnly date && date <= MaximumDate ? date : MaximumDate;
+        ApplyPreset(MaximumDate.DayNumber - first.DayNumber + 1);
+    }
+
     public IReadOnlyList<DateRangeDayCell> BuildMonth(DateOnly displayMonth)
     {
         DateOnly month = new(displayMonth.Year, displayMonth.Month, 1);
@@ -84,6 +92,10 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
     private DateOnly _maximumDate;
     private DateOnly _displayMonth;
     private DateRangeCalendarState? _pending;
+    private bool _allSelected;
+    private bool _pendingAll;
+
+    internal Func<DateOnly?>? FirstRecordedDate { get; set; }
 
     public DateRangePicker()
     {
@@ -109,6 +121,7 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
             throw new ArgumentOutOfRangeException(nameof(inclusiveEndDate));
         if (inclusiveEndDate > maximumDate)
             throw new ArgumentOutOfRangeException(nameof(inclusiveEndDate));
+        _allSelected = false;
         _startDate = inclusiveStartDate;
         _endDate = inclusiveEndDate;
         _maximumDate = maximumDate;
@@ -120,6 +133,7 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
         PickerPopup.HorizontalOffset = PopupHorizontalOffset;
         DateOnly currentToday = DateOnly.FromDateTime(DateTime.Today);
         if (currentToday > _maximumDate) _maximumDate = currentToday;
+        _pendingAll = _allSelected && _endDate == _maximumDate;
         _pending = new DateRangeCalendarState(_startDate, _endDate, _maximumDate);
         _displayMonth = new DateOnly(_endDate.Year, _endDate.Month, 1);
         RefreshPopup();
@@ -128,10 +142,25 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
 
     private void PresetButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_pending is null
-            || sender is not FrameworkElement { Tag: string raw }
-            || !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int days)) return;
-        _pending.ApplyPreset(days);
+        if (_pending is null || sender is not FrameworkElement { Tag: string raw }) return;
+        if (raw == "All")
+        {
+            try
+            {
+                _pending.ApplyAll(FirstRecordedDate?.Invoke());
+            }
+            catch (Exception)
+            {
+                SelectionHintText.Text = "无法读取最早日期，请重试。";
+                return;
+            }
+        }
+        else if (raw == "Year") _pending.ApplyYear();
+        else if (int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int days))
+            _pending.ApplyPreset(days);
+        else return;
+
+        _pendingAll = raw == "All";
         _displayMonth = new DateOnly(_pending.EndDate.Year, _pending.EndDate.Month, 1);
         RefreshPopup();
     }
@@ -139,6 +168,7 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
     private void DayButton_Click(object sender, RoutedEventArgs e)
     {
         if (_pending is null || sender is not FrameworkElement { DataContext: DateRangeDayCell cell }) return;
+        _pendingAll = false;
         _pending.SelectDate(cell.Date);
         if (!cell.IsInDisplayMonth)
             _displayMonth = new DateOnly(cell.Date.Year, cell.Date.Month, 1);
@@ -172,6 +202,7 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
     {
         if (_pending is null) return;
         bool changed = _startDate != _pending.StartDate || _endDate != _pending.EndDate;
+        _allSelected = _pendingAll;
         _startDate = _pending.StartDate;
         _endDate = _pending.EndDate;
         _pending = null;
@@ -199,11 +230,14 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
     {
         if (_pending is null) return;
         foreach (WpfButton button in new[]
-                 { TodayPresetButton, SevenDayPresetButton, FourteenDayPresetButton, ThirtyDayPresetButton })
+                 { TodayPresetButton, SevenDayPresetButton, FourteenDayPresetButton, ThirtyDayPresetButton,
+                   YearPresetButton, AllPresetButton })
         {
-            bool selected = int.TryParse(button.Tag?.ToString(), out int days)
-                && _pending.EndDate == _maximumDate
-                && _pending.StartDate == _maximumDate.AddDays(1 - days);
+            bool selected = _pendingAll ? button == AllPresetButton
+                : _pending.EndDate == _maximumDate && (button == YearPresetButton
+                    ? _pending.StartDate == _maximumDate.AddYears(-1).AddDays(1)
+                    : int.TryParse(button.Tag?.ToString(), out int days)
+                        && _pending.StartDate == _maximumDate.AddDays(1 - days));
             button.SetResourceReference(BackgroundProperty, selected ? "AccentSoftBrush" : "CardBackgroundBrush");
             button.SetResourceReference(ForegroundProperty, selected ? "AccentBrush" : "PrimaryTextBrush");
             button.SetResourceReference(BorderBrushProperty, selected ? "AccentBrush" : "BorderBrush");

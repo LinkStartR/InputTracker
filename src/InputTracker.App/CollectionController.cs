@@ -26,7 +26,12 @@ public sealed record CollectionSnapshot(
     string Label,
     string Explanation,
     bool CanPause,
-    bool CanResume);
+    bool CanResume)
+{
+    public bool CanRestart => Mode is CollectionMode.IntegrityFault or CollectionMode.StartFailed
+        or CollectionMode.StorageStartFailed or CollectionMode.ControlUncertain;
+    public string ResumeLabel => CanRestart ? "重新记录" : "继续记录";
+}
 
 public sealed class CollectionController : IDisposable
 {
@@ -62,7 +67,7 @@ public sealed class CollectionController : IDisposable
         {
             Current = new CollectionSnapshot(
                 CollectionMode.StorageStartFailed,
-                "本地数据无法打开 · 未开始记录",
+                "数据打不开",
                 $"暂时无法打开本地数据，原有文件已保留。{storageStartupError}",
                 CanPause: false,
                 CanResume: false);
@@ -79,6 +84,7 @@ public sealed class CollectionController : IDisposable
     }
 
     public event EventHandler<CollectionSnapshot>? Changed;
+    internal event Action? RestartRequested;
 
     internal Func<bool, Task>? SetUserPausedAsync { get; set; }
 
@@ -103,7 +109,7 @@ public sealed class CollectionController : IDisposable
         Set(captureClosed
             ? new CollectionSnapshot(
                 CollectionMode.IntegrityFault,
-                "记录控制失败 · 已停止",
+                "已停止",
                 $"{operation}失败，后台接收已经关闭。{error.Message}",
                 CanPause: false,
                 CanResume: false)
@@ -116,7 +122,7 @@ public sealed class CollectionController : IDisposable
         ArgumentNullException.ThrowIfNull(error);
         Set(new CollectionSnapshot(
             CollectionMode.StartFailed,
-            "记录启动失败 · 未开始记录",
+            "启动失败",
             $"{operation}失败，当前没有接收键盘或鼠标活动。{error.Message}",
             CanPause: false,
             CanResume: false));
@@ -146,6 +152,12 @@ public sealed class CollectionController : IDisposable
 
     public async Task ResumeAsync()
     {
+        if (Current.CanRestart && !_offlineRestoreActive)
+        {
+            RestartRequested?.Invoke();
+            return;
+        }
+
         if (Current.Mode == CollectionMode.RejectedProgramDirectory)
         {
             return;
@@ -221,7 +233,10 @@ public sealed class CollectionController : IDisposable
         if (_offlineRestoreActive) return;
         if (_synchronizationContext is not null && SynchronizationContext.Current != _synchronizationContext)
         {
-            _synchronizationContext.Post(_ => Set(FromCapture(status)), null);
+            _synchronizationContext.Post(_ =>
+            {
+                if (!_offlineRestoreActive) Set(FromCapture(status));
+            }, null);
             return;
         }
 
@@ -287,8 +302,8 @@ public sealed class CollectionController : IDisposable
 
         return new CollectionSnapshot(
             CollectionMode.IntegrityFault,
-            "记录异常 · 已停止",
-            $"为避免统计不准确，InputTracker 已停止记录。{status.Error}",
+            "已停止",
+            status.Error ?? "记录中断",
             CanPause: false,
             CanResume: false);
     }
@@ -311,7 +326,7 @@ public sealed class CollectionController : IDisposable
 
     private static CollectionSnapshot Rejected(string error) => new(
         CollectionMode.RejectedProgramDirectory,
-        "已暂停 · 未开始记录",
+        "目录不可写",
         $"当前程序文件夹不能写入。InputTracker 不会把数据改存到 AppData 或其他位置。{Environment.NewLine}{error}",
         CanPause: false,
         CanResume: false);

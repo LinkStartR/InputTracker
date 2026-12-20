@@ -137,7 +137,7 @@ public sealed class TrayIconController : IDisposable
         {
             CollectionMode.Paused => "InputTracker - 已暂停",
             CollectionMode.Collecting => "InputTracker - 记录中",
-            CollectionMode.IntegrityFault => "InputTracker - 记录异常，已停止",
+            CollectionMode.IntegrityFault => "InputTracker - 已停止",
             CollectionMode.ControlUncertain => "InputTracker - 记录状态不确定",
             CollectionMode.StartFailed => "InputTracker - 无法开始记录",
             CollectionMode.RejectedProgramDirectory => "InputTracker - 文件夹不可写，未开始记录",
@@ -145,7 +145,8 @@ public sealed class TrayIconController : IDisposable
         };
         _openItem.Enabled = _exitSequence.CanShowWindow;
         _pauseItem.Enabled = snapshot.CanPause && _exitSequence.CanShowWindow;
-        _resumeItem.Enabled = snapshot.CanResume && _exitSequence.CanShowWindow;
+        _resumeItem.Text = snapshot.ResumeLabel;
+        _resumeItem.Enabled = (snapshot.CanResume || snapshot.CanRestart) && _exitSequence.CanShowWindow;
     }
 }
 

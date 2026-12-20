@@ -9,9 +9,9 @@ public sealed class StartupAndDpiConfigurationTests
     {
         string code = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App", "Views", "SettingsPage.xaml.cs"));
 
-        Assert.Contains("? \"开机启动已开启。\"", code, StringComparison.Ordinal);
-        Assert.Contains(": \"开机启动已关闭。\";", code, StringComparison.Ordinal);
-        Assert.Contains("无法读取开机启动状态：{error.Message}", code, StringComparison.Ordinal);
+        Assert.Contains("? \"已开启\"", code, StringComparison.Ordinal);
+        Assert.Contains(": \"已关闭\";", code, StringComparison.Ordinal);
+        Assert.Contains("无法读取启动设置", code, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -6,16 +6,21 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="2,2,6,16">
             <Border Style="{StaticResource CardStyle}">
-                <StackPanel>
-                    <TextBlock Text="导出与备份" FontSize="17" FontWeight="SemiBold" />
-                    <TextBlock Style="{StaticResource PageSubtitleStyle}"
-                               Text="仅导出所选日期的键盘统计。完整备份需暂停记录。" />
-                    <WrapPanel Margin="0,16,0,0">
-                        <Button x:Name="ExportKeyboardButton" Style="{StaticResource PrimaryButtonStyle}"
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="导出与备份" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource PageSubtitleStyle}" Text="仅导出所选日期的键盘统计。备份前请暂停记录。" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="ExportKeyboardButton" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
                                 Click="ExportKeyboardButton_Click" Content="导出 CSV 和 PNG" />
-                        <Button x:Name="CreateBackupButton" Click="CreateBackupButton_Click" Content="创建完整备份" />
-                    </WrapPanel>
-                </StackPanel>
+                        <Button x:Name="CreateBackupButton" Click="CreateBackupButton_Click" Margin="0" Content="完整备份" />
+                    </StackPanel>
+                </Grid>
             </Border>
             <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
                 <Grid>
@@ -26,7 +31,7 @@
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="恢复备份" FontSize="17" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource PageSubtitleStyle}"
-                                   Text="暂停后可恢复。覆盖前会自动备份。" />
+                                   Text="请先暂停记录。覆盖现有数据前会自动备份。" />
                     </StackPanel>
                     <Button x:Name="ValidateRestoreButton" Grid.Column="1" VerticalAlignment="Center"
                             Click="ValidateRestoreButton_Click" Margin="0" Content="恢复本地备份" />
@@ -83,14 +88,21 @@
                     </Border>
                 </Expander>
             </Border>
-            <Border Margin="0,16,0,0"
-                    Style="{StaticResource CompactCardStyle}"
-                    Background="{DynamicResource SubtleBackgroundBrush}">
+            <Border Margin="0,16,0,0" Background="{DynamicResource SubtleBackgroundBrush}">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource CompactCardStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=DataToolsStatusText}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Text="操作状态" FontSize="13" FontWeight="SemiBold"
                                Foreground="{DynamicResource SecondaryTextBrush}" />
                     <TextBlock x:Name="DataToolsStatusText" Margin="0,5,0,0"
-                               Text="暂无操作记录" TextWrapping="Wrap" />
+                               Text="" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </StackPanel>

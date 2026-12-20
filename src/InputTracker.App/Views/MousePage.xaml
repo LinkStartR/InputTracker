@@ -43,7 +43,7 @@
                         <ColumnDefinition Width="360" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="当前鼠标" />
+                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="鼠标统计" />
                         <TextBlock x:Name="MousePageStatusText" FontSize="18" FontWeight="SemiBold" Margin="0,6,16,0"
                                    Text="正在加载…"
                                    TextWrapping="Wrap" />
@@ -53,6 +53,15 @@
                                   DisplayMemberPath="DisplayName" SelectedValuePath="DeviceId"
                                   SelectionChanged="QuerySelection_Changed" />
                         <Expander Margin="0,8,0,0" Header="重命名设备" IsExpanded="False">
+                                <Expander.Style>
+                                    <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedValue, ElementName=MouseDeviceSelector}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Expander.Style>
                             <StackPanel Margin="0,8,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>

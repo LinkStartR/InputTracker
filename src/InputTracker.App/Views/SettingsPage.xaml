@@ -11,12 +11,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="界面主题" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock x:Name="ThemeStatusText" Margin="0,5,0,0"
-                                   Text="正在使用浅色外观"
-                                   Foreground="{DynamicResource SecondaryTextBrush}" />
-                    </StackPanel>
+                    <TextBlock Text="外观" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
                         <Button x:Name="LightThemeButton" Style="{StaticResource SoftButtonStyle}" Click="LightThemeButton_Click" Content="浅色" />
                         <Button x:Name="DarkThemeButton" Style="{StaticResource QuietButtonStyle}" Click="DarkThemeButton_Click" Content="深色" />
@@ -31,14 +26,14 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="随 Windows 启动" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="开机启动" FontSize="17" FontWeight="SemiBold" />
                         <TextBlock x:Name="StartupStatusText" Margin="0,5,24,0"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}" />
                     </StackPanel>
                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                        <Button x:Name="EnableStartupButton" Style="{StaticResource PrimaryButtonStyle}" Click="EnableStartupButton_Click" Content="启用开机启动" />
-                        <Button x:Name="DisableStartupButton" Click="DisableStartupButton_Click" Content="关闭开机启动" />
+                        <Button x:Name="EnableStartupButton" Style="{StaticResource PrimaryButtonStyle}" Click="EnableStartupButton_Click" Content="开启" AutomationProperties.Name="启用开机启动" />
+                        <Button x:Name="DisableStartupButton" Click="DisableStartupButton_Click" Content="关闭" AutomationProperties.Name="关闭开机启动" />
                     </WrapPanel>
                 </Grid>
             </Border>
@@ -48,11 +43,11 @@
                     <TextBlock x:Name="DirectoryText" Margin="0,5,0,0"
                                FontFamily="{DynamicResource AppTextFontFamily}" FontSize="12"
                                TextWrapping="Wrap" />
-                    <TextBlock Margin="0,5,0,0"
-                               Text="数据保存在程序文件夹内。要保留记录，请先备份。卸载时关闭开机启动并退出应用，再删除整个文件夹。"
-                               FontSize="13"
-                               Foreground="{DynamicResource SecondaryTextBrush}"
-                               TextWrapping="Wrap" />
+                    <Expander Header="备份与卸载" Margin="0,10,0,0">
+                        <TextBlock Margin="0,6,0,0" FontSize="13" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="数据保存在程序文件夹内。卸载前请先备份，关闭开机启动并退出程序，再删除整个文件夹。" />
+                    </Expander>
                 </StackPanel>
             </Border>
         </StackPanel>

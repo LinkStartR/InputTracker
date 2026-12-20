@@ -5,6 +5,14 @@ using InputTracker.Input;
 public sealed class CollectionControllerTests
 {
     [Fact]
+    public void NativeErrorsStayOutOfPageMessages()
+    {
+        Assert.Equal("操作失败", UserFacingError.Describe(new IOException("Raw Input failure"), "操作失败"));
+        Assert.Equal("删除前请暂停记录。", UserFacingError.Describe(new InvalidOperationException("删除前请暂停记录。"), "操作失败"));
+        Assert.Equal("请先暂停记录。", UserFacingError.Describe(new InvalidOperationException("请先暂停记录。"), "操作失败"));
+    }
+
+    [Fact]
     public async Task WritableDirectoryStartsHonestlyNotCollectingAndCanPause()
     {
         var controller = new CollectionController(new DirectoryProbeResult(true, @"C:\portable", null));
@@ -84,7 +92,14 @@ public sealed class CollectionControllerTests
 
         capture.Publish(InputCaptureState.IntegrityFault, PauseReason.User, "queue overflow");
         Assert.Equal(CollectionMode.IntegrityFault, controller.Current.Mode);
-        Assert.Equal("记录异常 · 已停止", controller.Current.Label);
+        Assert.Equal("已停止", controller.Current.Label);
+        Assert.True(controller.Current.CanRestart);
+        Assert.Equal("重新记录", controller.Current.ResumeLabel);
+        int restarts = 0;
+        controller.RestartRequested += () => restarts++;
+        await controller.ResumeAsync();
+        Assert.Equal(1, restarts);
+        Assert.Equal(InputCaptureState.IntegrityFault, capture.CurrentStatus.State);
         Assert.Contains("queue overflow", controller.Current.Explanation);
         Assert.False(controller.Current.CanResume);
     }

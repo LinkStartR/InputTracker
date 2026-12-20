@@ -28,12 +28,6 @@ public partial class SettingsPage : System.Windows.Controls.UserControl
     private void ApplyTheme(UiThemeKind theme)
     {
         UiThemeController.Apply(System.Windows.Application.Current.Resources, theme);
-        ThemeStatusText.Text = theme switch
-        {
-            UiThemeKind.System => "外观随 Windows 设置切换",
-            UiThemeKind.Dark => "正在使用深色外观",
-            _ => "正在使用浅色外观"
-        };
         SystemThemeButton.Style = (Style)FindResource(
             theme == UiThemeKind.System ? "SoftButtonStyle" : "QuietButtonStyle");
         LightThemeButton.Style = (Style)FindResource(
@@ -51,9 +45,9 @@ public partial class SettingsPage : System.Windows.Controls.UserControl
             else _startup.Disable();
             RefreshStartupState();
         }
-        catch (Exception error)
+        catch (Exception)
         {
-            StartupStatusText.Text = $"无法更改开机启动设置：{error.Message}";
+            StartupStatusText.Text = "无法更改启动设置";
         }
     }
 
@@ -63,7 +57,8 @@ public partial class SettingsPage : System.Windows.Controls.UserControl
         {
             EnableStartupButton.IsEnabled = false;
             DisableStartupButton.IsEnabled = false;
-            StartupStatusText.Text = "找不到 Windows 启动文件夹，暂时无法设置开机启动。";
+            DisableStartupButton.Visibility = Visibility.Collapsed;
+            StartupStatusText.Text = "找不到 Windows 启动文件夹。";
             return;
         }
 
@@ -72,13 +67,14 @@ public partial class SettingsPage : System.Windows.Controls.UserControl
 
         try
         {
-            StartupStatusText.Text = _startup.IsEnabled
-                ? "开机启动已开启。"
-                : "开机启动已关闭。";
+            bool enabled = _startup.IsEnabled;
+            StartupStatusText.Text = enabled ? "已开启" : "已关闭";
+            EnableStartupButton.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+            DisableStartupButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         }
-        catch (Exception error)
+        catch (Exception)
         {
-            StartupStatusText.Text = $"无法读取开机启动状态：{error.Message}";
+            StartupStatusText.Text = "无法读取启动设置";
         }
     }
 }

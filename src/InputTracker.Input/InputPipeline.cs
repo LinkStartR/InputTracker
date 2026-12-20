@@ -6,6 +6,7 @@ namespace InputTracker.Input;
 internal enum IngressEventKind : byte
 {
     Keyboard,
+    KeyboardOverrun,
     Mouse,
     Gamepad,
     GamepadStatus,
@@ -264,12 +265,21 @@ internal sealed class InputWorker
                     input.Timestamp))).ConfigureAwait(false);
                 break;
             }
+            case IngressEventKind.KeyboardOverrun:
             case IngressEventKind.Keyboard:
             {
                 InputDeviceDescriptor descriptor = await ResolveAsync(
                     input.DeviceHandle,
                     RawDeviceKind.Keyboard,
                     input.Timestamp).ConfigureAwait(false);
+                if (input.Kind == IngressEventKind.KeyboardOverrun)
+                {
+                    // A release may have been lost. Only settle keys on this keyboard.
+                    await WriteBoundaryForDeviceAsync(descriptor.RuntimeId,
+                        AggregationBoundaryKind.KeyboardOverrun, input.Timestamp).ConfigureAwait(false);
+                    break;
+                }
+
                 var pressed = new PressedKey(descriptor.RuntimeId, input.MakeCode, input.KeyPrefix);
                 bool isTransition = input.KeyTransition == PhysicalKeyTransition.Down
                     ? _pressedKeys.Add(pressed)

@@ -11,9 +11,7 @@
             <Border Margin="0" Padding="14" Style="{StaticResource CompactCardStyle}">
                 <WrapPanel VerticalAlignment="Center">
                     <StackPanel Width="300" Margin="0,0,12,8">
-                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="已连接设备" />
-                        <TextBlock x:Name="GamepadEnabledStatusText" Text="尚未开始统计" TextWrapping="Wrap"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="当前手柄" />
                         <Grid Margin="0,6,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -26,6 +24,8 @@
                                     MinWidth="84" Margin="6,0,0,0" Content="检测设备"
                                     IsEnabled="False" />
                         </Grid>
+                        <TextBlock x:Name="GamepadEnabledStatusText" Text="尚未开始统计" Margin="0,5,0,0"
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
                     </StackPanel>
                     <StackPanel Width="176" Margin="0,0,12,8">
                         <TextBlock Style="{StaticResource CardTitleStyle}" Text="品牌" />
@@ -33,7 +33,7 @@
                                   Text="选择品牌" IsEnabled="False" />
                     </StackPanel>
                     <StackPanel Width="176" Margin="0,0,0,8">
-                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="型号 / 布局" />
+                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="按键布局" />
                         <ComboBox x:Name="GamepadLayoutSelector" Margin="0,6,0,0"
                                   Text="Xbox 布局" IsEnabled="False" />
                     </StackPanel>
@@ -49,7 +49,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitleStyle}" Text="手柄热力图" />
-                            <TextBlock Margin="0,4,0,0" Text="颜色表示按键频率，不计摇杆移动和扳机行程。"
+                            <TextBlock Margin="0,4,0,0" Text="仅统计按键，不计摇杆移动和扳机行程。"
                                        FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
@@ -71,7 +71,7 @@
                                     Background="{DynamicResource SubtleBackgroundBrush}"
                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                     CornerRadius="12">
-                                <Viewbox MaxHeight="365" Stretch="Uniform" StretchDirection="DownOnly">
+                                <Viewbox MaxHeight="345" Stretch="Uniform" StretchDirection="DownOnly">
                                     <Canvas Width="680" Height="440">
                                         <Control Width="680" Height="440" Template="{StaticResource GamepadShell}"
                                                  IsHitTestVisible="False" Focusable="False" />
@@ -189,7 +189,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock x:Name="GamepadStatusText" Text="选好品牌和布局，再点“检测设备”。"
+                            <TextBlock x:Name="GamepadStatusText" Text="请选择品牌和按键布局。"
                                        FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextWrapping="Wrap" />
                             <TextBlock x:Name="GamepadCalibrationStatusText" Margin="0,4,0,0"
@@ -204,7 +204,7 @@
                             <Button x:Name="GamepadEnableStatsButton" MinWidth="100"
                                     Margin="0,0,8,0" Content="启用统计" IsEnabled="False" />
                             <Button x:Name="GamepadSkipButton" MinWidth="96"
-                                    Content="此键不支持" IsEnabled="False" />
+                                    Content="此键不支持" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="GamepadManualCalibrationButton"
                                     Style="{StaticResource SoftButtonStyle}"
                                     MinWidth="132" Margin="8,0,0,0"

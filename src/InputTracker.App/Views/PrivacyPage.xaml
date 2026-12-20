@@ -25,6 +25,9 @@
                                    FontSize="14"
                                    LineHeight="22"
                                    TextWrapping="Wrap" />
+                        <Expander x:Name="FaultDetails" Header="故障详情" Visibility="Collapsed" Margin="0,8,0,0">
+                            <TextBlock x:Name="FaultMessage" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </Expander>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -61,7 +64,7 @@
                         <TextBlock Text="手柄" FontWeight="SemiBold" />
                         <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="13"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
-                                   Text="单独授权并校准后，按设备统计实体键次数。" />
+                                   Text="授权并校准后统计按键次数。" />
                     </StackPanel>
                 </Border>
             </Grid>

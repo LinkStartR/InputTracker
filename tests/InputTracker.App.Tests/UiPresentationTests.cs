@@ -75,6 +75,7 @@ public sealed class UiPresentationTests
         Assert.DoesNotContain(globalBar, pageContent.DescendantsAndSelf());
         Assert.DoesNotContain(pageContent, globalBar.AncestorsAndSelf());
         Assert.Contains(globalBar.DescendantsAndSelf(), element => HasName(element, "StatusLabel"));
+        Assert.DoesNotContain(globalBar.DescendantsAndSelf(), element => HasName(element, "StatusExplanation"));
         Assert.Contains(globalBar.DescendantsAndSelf(), element => HasName(element, "PauseButton"));
         Assert.Contains(globalBar.DescendantsAndSelf(), element => HasName(element, "ResumeButton"));
     }

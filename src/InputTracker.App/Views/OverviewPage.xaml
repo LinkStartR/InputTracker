@@ -31,7 +31,7 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="2,0,6,22">
-            <Grid Margin="18,18,18,108">
+            <Grid Margin="18,14,18,26">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -41,7 +41,7 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE765;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                    FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
-                        <TextBlock Text="键盘按键" Margin="8,0,0,0" FontWeight="SemiBold" />
+                        <TextBlock Text="键盘敲击" Margin="8,0,0,0" FontWeight="SemiBold" />
                     </StackPanel>
                     <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
                         <TextBlock x:Name="OverviewKeyboardCount" Text="—" FontFamily="{DynamicResource MetricFontFamily}"
@@ -67,7 +67,7 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                    FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
-                        <TextBlock Text="累计按键时长" ToolTip="所有键盘按键按住时间的总和，同时按住的按键分别计时。" Margin="8,0,0,0" FontWeight="SemiBold" />
+                        <TextBlock Text="按住时长" ToolTip="所有键盘按键按住时间的总和，同时按住的按键分别计时。" Margin="8,0,0,0" FontWeight="SemiBold" />
                     </StackPanel>
                     <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
                         <TextBlock x:Name="HoldTime" FontSize="58" FontFamily="{DynamicResource MetricFontFamily}"

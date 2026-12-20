@@ -13,7 +13,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="当前键盘" />
+                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="键盘统计" />
                             <TextBlock x:Name="KeyboardSummary" Margin="0,8,16,0"
                                        Text="暂无按键记录" FontSize="16" FontWeight="SemiBold"
                                        TextWrapping="Wrap" />
@@ -23,6 +23,15 @@
                                       DisplayMemberPath="DisplayName" SelectedValuePath="DeviceId"
                                       SelectionChanged="QuerySelection_Changed" />
                             <Expander Margin="0,8,0,0" Header="重命名设备" IsExpanded="False">
+                                <Expander.Style>
+                                    <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedValue, ElementName=KeyboardDeviceSelector}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Expander.Style>
                                 <StackPanel Margin="0,8,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions>

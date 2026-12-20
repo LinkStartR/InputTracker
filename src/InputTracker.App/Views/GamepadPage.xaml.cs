@@ -89,7 +89,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
             {
                 bool consent = new GamepadConfirmationWindow(
                     "允许检测手柄按键吗？",
-                    "开启检测后，InputTracker 会读取手柄按键状态，用于校准按键和统计使用次数。\n\n校准设置、设备标识和统计结果保存在本机数据文件中。不会记录摇杆移动或扳机行程。启用手柄统计时将另行确认。",
+                    "读取手柄按键用于校准。开启统计前会再次询问。\n\n设备标识、校准和统计保存在本机数据文件中。不会记录摇杆移动或扳机行程。",
                     "同意并继续",
                     "暂不授权") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!consent) return;
@@ -103,7 +103,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
         }
         catch (Exception error)
         {
-            GamepadStatusText.Text = $"手柄检测失败：{error.Message}";
+            GamepadStatusText.Text = UserFacingError.Describe(error, "未能检测手柄，请检查连接。");
         }
     }
 
@@ -129,7 +129,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
                 {
                     bool confirmation = new GamepadConfirmationWindow(
                         "保存手柄校准？",
-                        $"已识别 {_gamepadCoordinator.GamepadCalibrationBindings.Count} 个按键。请核对手柄和 Xbox 布局。保存后，新的按键统计将使用这套设置。",
+                        $"已识别 {_gamepadCoordinator.GamepadCalibrationBindings.Count} 个按键。请核对 Xbox 布局，保存后对新记录生效。",
                         "保存校准",
                         "返回检查") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                     if (!confirmation) return;
@@ -187,7 +187,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
                 }
                 bool confirmation = new GamepadConfirmationWindow(
                     "保存手柄校准？",
-                    $"已识别 {_gamepadCoordinator.GamepadCalibrationBindings.Count} 个按键。请核对手柄和 Xbox 布局。保存后，新的按键统计将使用这套设置。",
+                    $"已识别 {_gamepadCoordinator.GamepadCalibrationBindings.Count} 个按键。请核对 Xbox 布局，保存后对新记录生效。",
                     "保存校准",
                     "返回检查") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!confirmation) return;
@@ -209,7 +209,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
                     throw new InvalidOperationException("首次检测前请先选择品牌。");
                 bool start = new GamepadConfirmationWindow(
                     "自动检测手柄按键",
-                    "请按屏幕提示依次按下并松开手柄按键。识别成功后会自动进入下一项；不支持的按键可以跳过。扳机可能需要先确认松开值。完成后统一确认保存，本次保存前不会累计次数。",
+                    "按提示逐个按下并松开按键。没有的键可以跳过，扳机可能需要确认松开位置。\n\n校准期间不计数，最后一起保存。",
                     "开始检测",
                     "稍后再说") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!start) return;
@@ -222,7 +222,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
         }
         catch (Exception error)
         {
-            GamepadStatusText.Text = $"校准失败：{error.Message}";
+            GamepadStatusText.Text = UserFacingError.Describe(error, "校准失败，请重试。");
         }
     }
 
@@ -259,7 +259,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
                 string brand = GamepadBrandSelector.SelectedItem as string ?? "品牌未记录";
                 bool final = new GamepadConfirmationWindow(
                     "启用手柄统计？",
-                    $"将开始统计“{device.DisplayName}”（{brand}，Xbox 布局）中已校准按键的按下次数，并保存在本机。可随时停用。重新校准后，新记录会使用新设置。",
+                    $"“{device.DisplayName}”（{brand}，Xbox 布局）只统计已校准的按键。次数保存在本机，可随时停用。",
                     "启用统计",
                     "暂不开启") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!final) return;
@@ -283,7 +283,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
                 }
                 catch { }
             }
-            GamepadStatusText.Text = $"无法更改手柄统计状态：{error.Message}";
+            GamepadStatusText.Text = UserFacingError.Describe(error, "无法切换手柄统计，请重试。");
         }
     }
 

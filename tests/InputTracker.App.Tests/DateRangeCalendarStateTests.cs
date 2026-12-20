@@ -2,6 +2,35 @@ namespace InputTracker.App.Tests;
 
 public sealed class DateRangeCalendarStateTests
 {
+    [Theory]
+    [InlineData(2026, 12, 20, 2025, 12, 21)]
+    [InlineData(2024, 2, 29, 2023, 3, 1)]
+    [InlineData(2024, 3, 1, 2023, 3, 2)]
+    public void YearEndsTodayAndIncludesLeapDay(int y, int m, int d, int sy, int sm, int sd)
+    {
+        DateOnly today = new(y, m, d);
+        var state = new DateRangeCalendarState(today, today, today);
+        state.SelectDate(today);
+        state.ApplyYear();
+        Assert.Equal(new DateOnly(sy, sm, sd), state.StartDate);
+        Assert.Equal(today, state.EndDate);
+        Assert.False(state.IsWaitingForEndDate);
+    }
+
+    [Fact]
+    public void AllUsesFirstRecordAndHandlesEmptyHistory()
+    {
+        DateOnly today = new(2026, 12, 20);
+        var state = new DateRangeCalendarState(today, today, today);
+        state.ApplyAll(today.AddYears(-4));
+        Assert.Equal(today.AddYears(-4), state.StartDate);
+        Assert.Equal(today, state.EndDate);
+        state.ApplyAll(null);
+        Assert.Equal(today, state.StartDate);
+        state.ApplyAll(today.AddDays(1));
+        Assert.Equal(today, state.StartDate);
+    }
+
     [Fact]
     public void TwoDateClicksCreateAnInclusiveRangeRegardlessOfOrder()
     {
