@@ -46,7 +46,7 @@
                 <StackPanel>
                     <TextBlock FontSize="17" FontWeight="SemiBold" Text="数据位置" />
                     <TextBlock x:Name="DirectoryText" Margin="0,5,0,0"
-                               FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                               FontFamily="{DynamicResource AppTextFontFamily}" FontSize="12"
                                TextWrapping="Wrap" />
                     <TextBlock Margin="0,5,0,0"
                                Text="数据保存在程序文件夹内。要保留记录，请先备份。卸载时关闭开机启动并退出应用，再删除整个文件夹。"

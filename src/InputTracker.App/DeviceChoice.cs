@@ -2,7 +2,7 @@ using InputTracker.Storage;
 
 namespace InputTracker;
 
-internal sealed record DeviceChoice(Guid DeviceId, string DisplayName, string? Alias)
+internal sealed record DeviceChoice(Guid? DeviceId, string DisplayName, string? Alias)
 {
     internal static DeviceChoice[] For(IReadOnlyList<StorageDeviceInfo> devices, StorageDeviceKind kind) =>
         devices.Where(device => device.Kind == kind)
@@ -22,6 +22,9 @@ internal sealed record DeviceChoice(Guid DeviceId, string DisplayName, string? A
         return value.Alias ?? $"{kind}{ordinal}";
     }
 
+    internal static DeviceChoice[] WithTotal(string label, IEnumerable<DeviceChoice> devices) =>
+        [new DeviceChoice(null, label, null), .. devices];
+
     internal static void UpdateSelector(
         System.Windows.Controls.ComboBox selector,
         DeviceChoice[] choices,
@@ -34,6 +37,6 @@ internal sealed record DeviceChoice(Guid DeviceId, string DisplayName, string? A
             && choices.Any(choice => choice.DeviceId == requested)
                 ? requested
                 : selectFirst ? choices.FirstOrDefault()?.DeviceId : null;
-        selector.SelectedValue = target;
+        selector.SelectedItem = choices.FirstOrDefault(choice => choice.DeviceId == target);
     }
 }

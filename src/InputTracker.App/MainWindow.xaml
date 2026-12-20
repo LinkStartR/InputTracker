@@ -42,7 +42,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Margin="26,0,0,0" VerticalAlignment="Center">
                     <Image Source="Assets/InputTracker.png" Width="24" Height="24" />
-                    <TextBlock Text="InputTracker" Margin="9,0,0,0" FontSize="17" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"
+                    <TextBlock Text="InputTracker" Margin="9,0,0,0" FontSize="17" FontWeight="SemiBold" FontFamily="{DynamicResource AppTextFontFamily}"
                                Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
                 </StackPanel>
                 <Border x:Name="GlobalCollectionBar"

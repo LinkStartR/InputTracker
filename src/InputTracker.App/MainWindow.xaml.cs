@@ -297,12 +297,12 @@ public partial class MainWindow : Window
     {
         DeviceChoice[] keyboards = DeviceChoice.For(dashboard.Devices, StorageDeviceKind.Keyboard);
         DeviceChoice[] mice = DeviceChoice.For(dashboard.Devices, StorageDeviceKind.Mouse);
-        _keyboard.UpdateDevices(keyboards, dashboard.SelectedKeyboardDeviceId);
-        _mouse.UpdateDevices(mice, dashboard.SelectedMouseDeviceId);
+        _keyboard.UpdateDevices(DeviceChoice.WithTotal("全部键盘", keyboards), dashboard.SelectedKeyboardDeviceId);
+        _mouse.UpdateDevices(DeviceChoice.WithTotal("全部鼠标", mice), dashboard.SelectedMouseDeviceId);
         DataToolsPage.UpdateDevices(keyboards, mice, DeviceChoice.For(dashboard.Devices, StorageDeviceKind.Gamepad));
 
         KeyboardHeatmapPresentation heatmap = KeyboardHeatmapPresentation.Create(_keyboardLayout, dashboard.Heatmap);
-        MouseButtonCounts? buttons = _mouse.SelectedId is null ? null : dashboard.MouseButtons;
+        MouseButtonCounts buttons = dashboard.MouseButtons;
         KeyboardPage.Render(heatmap,
             $"按键 {dashboard.TotalPressCount:N0} 次，累计按住 {dashboard.TotalHoldDurationMicroseconds / 1_000_000d:N1} 秒");
         MousePage.Render(buttons);

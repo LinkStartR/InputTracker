@@ -71,14 +71,15 @@ public partial class GamepadPage
             && !gamepadCoordinator.IsGamepadCalibrating
             && (selectedConfiguration is { Bindings.Count: > 0 } || selectedConfiguration is { Enabled: true });
 
-        if (SelectedGamepad is not { } gamepad)
-        {
+        if (SelectedGamepad is { } gamepad)
+            RenderConnected(gamepadCoordinator, gamepad, settings, selectedConfiguration);
+        else
             RenderDisconnected(gamepadCoordinator, settings, labels, devices.Length == 0);
-            return;
-        }
 
-        RenderConnected(gamepadCoordinator, gamepad, settings, selectedConfiguration);
-        RenderHeatmap(selectedConfiguration, gamepad.PersistentDeviceId);
+        DeviceChoice[] choices = DeviceChoice.WithTotal("全部手柄",
+            labels.Select(pair => new DeviceChoice(pair.Key, pair.Value, null)));
+        DeviceChoice.UpdateSelector(GamepadStatsSelector, choices, GamepadStatsSelector.SelectedValue as Guid?);
+        RenderHeatmap(GamepadStatsSelector.SelectedValue as Guid?, labels.Keys);
     }
 
     private void RenderDisconnected(AppStorageCoordinator gamepadCoordinator, PortableSettings settings,
@@ -100,10 +101,6 @@ public partial class GamepadPage
         GamepadCalibrationStatusText.Text = hasRestoredCalibration
             ? $"已加载 Xbox 布局，已校准 {rememberedConfiguration!.Bindings.Count} 键"
             : gamepadCoordinator.GamepadCalibrationInterrupted ? "连接中断，请重新选择设备并校准" : "尚未校准";
-        GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
-        SetGamepadHighlights([], hasRestoredCalibration
-            ? $"连接“{rememberedLabel}”并按任意键，即可加载已保存的 Xbox 布局。"
-            : "连接手柄，完成校准后即可启用统计。");
         if (consented && hasRestoredCalibration)
             GamepadStatusText.Text = $"已加载“{rememberedLabel}”的校准设置，{(rememberedCaptureEnabled ? "统计已开启" : "统计仍处于关闭状态")}。请连接手柄或按任意键唤醒。";
         else if (consented && noDevices)
@@ -142,40 +139,46 @@ public partial class GamepadPage
         GamepadManualCalibrationButton.IsEnabled = gamepadCoordinator.IsGamepadAutomaticCalibration;
     }
 
-    private void RenderHeatmap(StorageGamepadConfiguration? config, Guid? storageId)
+    internal static Dictionary<GamepadPhysicalPosition, long> SumByPosition(
+        IEnumerable<StorageGamepadButtonPeriodAggregate> rows) =>
+        rows.GroupBy(row => ToPhysicalPosition(row.Button))
+            .ToDictionary(group => group.Key, group => group.Sum(row => row.PressCount));
+
+    private void RenderHeatmap(Guid? deviceId, IEnumerable<Guid> deviceIds)
     {
-        if (config is null || config.Bindings.Count == 0)
+        if (_storage is null) return;
+        IReadOnlyList<GamepadHeatmapPosition> heatmap;
+        try
         {
+            StorageGamepadButtonPeriodResult result = _storage.QueryGamepadButtonsRange(
+                _range.InclusiveStartDate, _range.InclusiveEndDate, TimeZoneInfo.Local.Id, deviceId);
+            var counts = SumByPosition(result.Aggregates);
+            var support = counts.Keys.ToHashSet();
+            foreach (Guid id in deviceIds)
+            {
+                if (deviceId.HasValue && id != deviceId.Value) continue;
+                if (_storage.GetGamepadConfiguration(id) is { } config)
+                    support.UnionWith(config.Bindings.Select(binding => ToPhysicalPosition(binding.Button)));
+            }
+
+            heatmap = support.Count == 0 ? GamepadLayoutModel.CreateXboxLayout()
+                : GamepadLayoutModel.CreateXboxLayout(counts, support);
+            GamepadTotalText.Text = $"共 {counts.Values.Sum():N0} 次";
+        }
+        catch (Exception error)
+        {
+            GamepadTotalText.Text = "读取失败";
             GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
-            SetGamepadHighlights([], "请先校准手柄按键。");
+            SetGamepadHighlights([], $"手柄统计读取失败：{error.Message}");
             return;
         }
-
-        var support = config.Bindings.Select(binding => ToPhysicalPosition(binding.Button)).ToHashSet();
-        Dictionary<GamepadPhysicalPosition, long> counts = [];
-        bool countsRead = false;
-        if (_storage is not null && storageId is Guid deviceId)
-        {
-            try
-            {
-                StorageGamepadButtonPeriodResult result = _storage.QueryGamepadButtonsRange(
-                    _range.InclusiveStartDate, _range.InclusiveEndDate,
-                    TimeZoneInfo.Local.Id, deviceId);
-                foreach (IGrouping<StorageGamepadButton, StorageGamepadButtonPeriodAggregate> group in result.Aggregates.GroupBy(row => row.Button))
-                    counts[ToPhysicalPosition(group.Key)] = group.Sum(row => row.PressCount);
-                countsRead = true;
-            }
-            catch (Exception error) { GamepadStatusText.Text = $"手柄统计读取失败：{error.Message}"; }
-        }
-        IReadOnlyList<GamepadHeatmapPosition> heatmap = GamepadLayoutModel.CreateXboxLayout(counts, support);
         GamepadHeatmapItems.ItemsSource = heatmap;
         GamepadHeatmapPosition[] highlights = heatmap
             .Where(position => position.Support == GamepadPositionSupport.Supported && position.PressCount > 0)
             .OrderByDescending(position => position.PressCount)
             .Take(4)
             .ToArray();
-        string emptyMessage = countsRead ? "所选时间范围内暂无按键记录。" : "暂时无法加载手柄统计。";
-        SetGamepadHighlights(highlights, emptyMessage);
+        SetGamepadHighlights(highlights, "这段时间没有按键记录");
     }
 
     private void RefreshGamepadCalibrationProgress(AppStorageCoordinator gamepadCoordinator)

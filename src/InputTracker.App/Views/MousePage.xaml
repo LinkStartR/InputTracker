@@ -45,7 +45,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitleStyle}" Text="当前鼠标" />
                         <TextBlock x:Name="MousePageStatusText" FontSize="18" FontWeight="SemiBold" Margin="0,6,16,0"
-                                   Text="请选择鼠标"
+                                   Text="正在加载…"
                                    TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="1">

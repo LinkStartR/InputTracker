@@ -16,9 +16,7 @@ public partial class MousePage : System.Windows.Controls.UserControl
     private async void QuerySelection_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_editor is null || _editor.IsUpdating) return;
-        MousePageStatusText.Text = _editor.SelectedId is null
-            ? "请选择鼠标"
-            : "正在加载…";
+        MousePageStatusText.Text = "正在加载…";
         SetMouseButtonCountLabels(null);
         await _editor.SelectionChangedAsync();
     }
@@ -33,9 +31,9 @@ public partial class MousePage : System.Windows.Controls.UserControl
         if (_editor is not null) await _editor.ChangeDeviceAliasAsync(remove: true);
     }
 
-    internal void Render(MouseButtonCounts? buttons)
+    internal void Render(MouseButtonCounts buttons)
     {
-        MousePageStatusText.Text = buttons is null ? "请选择鼠标" : $"共点击 {buttons.Total:N0} 次";
+        MousePageStatusText.Text = $"共点击 {buttons.Total:N0} 次";
         SetMouseButtonCountLabels(buttons);
     }
 

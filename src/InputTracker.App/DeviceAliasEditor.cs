@@ -42,7 +42,7 @@ internal sealed class DeviceAliasEditor(
     public Task SelectionChangedAsync()
     {
         UpdateControls();
-        status.Text = "改名不会影响已有记录。同型号设备若没有序列号，重新连接后可能无法区分。";
+        status.Text = "改名保留原记录。无序列号的同型号设备重连后可能无法区分。";
         return refreshDashboard();
     }
 
@@ -52,7 +52,7 @@ internal sealed class DeviceAliasEditor(
         if (!input.IsKeyboardFocusWithin)
             input.Text = selected?.Alias ?? string.Empty;
 
-        bool enabled = selected is not null && !_saving;
+        bool enabled = selected?.DeviceId is not null && !_saving;
         input.IsEnabled = enabled;
         save.IsEnabled = enabled;
         clear.IsEnabled = enabled && selected?.Alias is not null;

@@ -20,8 +20,8 @@
             <Color x:Key="LightPrimaryTextColor">#FF112C49</Color>
             <Color x:Key="DarkWindowBackgroundColor">#FF101D35</Color>
             <Color x:Key="DarkPrimaryTextColor">#FFEDF6FF</Color>
-            <FontFamily x:Key="MetricFontFamily">Bahnschrift, Segoe UI Variable Display, Segoe UI</FontFamily>
-            <FontFamily x:Key="AppTextFontFamily">Segoe UI Variable Text, Noto Sans SC, Microsoft YaHei UI, Microsoft YaHei, Segoe UI</FontFamily>
+            <FontFamily x:Key="MetricFontFamily">LXGW WenKai, Bahnschrift, Segoe UI Variable Display, Segoe UI</FontFamily>
+            <FontFamily x:Key="AppTextFontFamily">LXGW WenKai, Segoe UI Variable Text, Noto Sans SC, Microsoft YaHei UI, Microsoft YaHei, Segoe UI</FontFamily>
 
             <Color x:Key="WindowBackgroundColor">#FFFFFFFF</Color>
             <Color x:Key="CardBackgroundColor">#FFFFFFFF</Color>

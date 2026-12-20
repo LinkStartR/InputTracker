@@ -213,7 +213,7 @@ internal sealed class DashboardViewModel
         return new DashboardLoadResult(devices, keyboard, mouseButtons);
     }
 
-    private static MouseButtonCounts ToMouseButtonCounts(
+    internal static MouseButtonCounts ToMouseButtonCounts(
         IReadOnlyList<StorageMouseButtonPeriodAggregate> aggregates,
         Guid? selectedDeviceId)
     {

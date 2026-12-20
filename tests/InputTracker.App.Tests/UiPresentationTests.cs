@@ -251,16 +251,15 @@ public sealed class UiPresentationTests
     }
 
     [Fact]
-    public void ApplicationTypographyUsesNotoAndBahnschriftWithWindowsFallbacks()
+    public void ApplicationTypographyUsesWenKaiWithWindowsFallbacks()
     {
         string appXaml = LoadXaml("App.xaml").ToString(SaveOptions.DisableFormatting);
         string windowXaml = ReadInterfaceMarkup();
 
         Assert.Contains("x:Key=\"AppTextFontFamily\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("Segoe UI Variable Text, Noto Sans SC, Microsoft YaHei UI, Microsoft YaHei, Segoe UI", appXaml, StringComparison.Ordinal);
-        Assert.Contains("Bahnschrift, Segoe UI Variable Display, Segoe UI", appXaml, StringComparison.Ordinal);
+        Assert.Contains("LXGW WenKai, Segoe UI Variable Text, Noto Sans SC, Microsoft YaHei UI, Microsoft YaHei, Segoe UI", appXaml, StringComparison.Ordinal);
+        Assert.Contains("LXGW WenKai, Bahnschrift, Segoe UI Variable Display, Segoe UI", appXaml, StringComparison.Ordinal);
         Assert.Contains("FontFamily=\"{DynamicResource MetricFontFamily}\"", windowXaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("LXGW WenKai", appXaml, StringComparison.Ordinal);
         Assert.Contains("FontFamily=\"{DynamicResource AppTextFontFamily}\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("FontSize=\"14\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("TextOptions.TextFormattingMode=\"Ideal\"", windowXaml, StringComparison.Ordinal);

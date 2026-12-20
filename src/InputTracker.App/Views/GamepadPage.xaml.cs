@@ -47,6 +47,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
         GamepadSkipButton.Click += GamepadSkipButton_Click;
         GamepadManualCalibrationButton.Click += GamepadManualCalibrationButton_Click;
         GamepadEnableStatsButton.Click += GamepadEnableStatsButton_Click;
+        GamepadStatsSelector.SelectionChanged += (_, _) => RefreshGamepadUi();
         GamepadDeviceSelector.SelectionChanged += GamepadDeviceSelector_SelectionChanged;
         GamepadBrandSelector.SelectionChanged += GamepadBrandSelector_SelectionChanged;
         GamepadLayoutSelector.SelectionChanged += (_, _) => RefreshGamepadUi();

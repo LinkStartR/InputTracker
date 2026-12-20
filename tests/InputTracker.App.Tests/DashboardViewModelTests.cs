@@ -5,6 +5,45 @@ using InputTracker.Storage;
 public sealed class DashboardViewModelTests
 {
     [Fact]
+    public async Task DefaultScopeRequestsAllDevicesWithoutChangingSingleDeviceChoices()
+    {
+        var source = new FakeDashboardDataSource(Guid.NewGuid(), Guid.NewGuid());
+        var model = new DashboardViewModel(source) { TimeZoneId = "UTC" };
+        await model.RefreshAsync();
+        Assert.Null(source.KeyboardRequest.Item2);
+        Assert.Null(source.MouseButtonsRequest.Item2);
+        DeviceChoice[] devices = DeviceChoice.For(model.Devices, StorageDeviceKind.Keyboard);
+        DeviceChoice[] choices = DeviceChoice.WithTotal("全部键盘", devices);
+        Assert.Null(choices[0].DeviceId);
+        Assert.Equal(Assert.Single(devices), choices[1]);
+        Assert.NotNull(devices[0].DeviceId);
+    }
+
+    [Fact]
+    public void AllMiceSumRawButtonsAndSwapSideLabelsOnlyOnce()
+    {
+        Guid first = Guid.NewGuid(), second = Guid.NewGuid();
+        StorageMouseButtonPeriodAggregate[] rows = [
+            new(first, StorageMouseButton.X1, 2), new(second, StorageMouseButton.X1, 5),
+            new(first, StorageMouseButton.X2, 1), new(second, StorageMouseButton.X2, 3)];
+        Assert.Equal(new MouseButtonCounts(0, 0, 0, 4, 7), DashboardViewModel.ToMouseButtonCounts(rows, null));
+        Assert.Equal(new MouseButtonCounts(0, 0, 0, 1, 2), DashboardViewModel.ToMouseButtonCounts(rows, first));
+    }
+
+    [Fact]
+    public void GamepadTotalsCombineDevicesAndCalibrationRevisionsByPosition()
+    {
+        Guid first = Guid.NewGuid(), second = Guid.NewGuid();
+        var counts = GamepadPage.SumByPosition([
+            new(first, 1, StorageGamepadButton.South, 3),
+            new(first, 2, StorageGamepadButton.South, 2),
+            new(second, 1, StorageGamepadButton.South, 7),
+            new(second, 1, StorageGamepadButton.LeftThumb, 1)]);
+        Assert.Equal(12, counts[GamepadPhysicalPosition.South]);
+        Assert.Equal(1, counts[GamepadPhysicalPosition.LeftStickPress]);
+    }
+
+    [Fact]
     public async Task RefreshUsesSelectedPeriodAndDevicesWithoutReadingTrajectory()
     {
         Guid keyboard = Guid.NewGuid();

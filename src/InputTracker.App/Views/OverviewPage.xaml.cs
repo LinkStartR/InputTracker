@@ -29,11 +29,11 @@ public partial class OverviewPage : System.Windows.Controls.UserControl
             _ => (seconds.ToString("N1"), "秒")
         };
         OverviewKeyboardSummary.Text = keyboardName ?? "全部键盘";
-        OverviewMouseSummary.Text = mouseName ?? "在“鼠标”中选择设备";
+        OverviewMouseSummary.Text = mouseName ?? "全部鼠标";
         OverviewKeyboardCount.Text = keyboardCount.ToString("N0");
         OverviewMouseCount.Text = overview.MouseCount?.ToString("N0") ?? "—";
         KeyboardEmpty.Text = "这段时间没有按键记录";
-        MouseEmpty.Text = mouse is null ? "选择鼠标后即可查看排行" : "这段时间没有按键记录";
+        MouseEmpty.Text = "这段时间没有按键记录";
         OverviewMouseCount.ToolTip = mouse is null ? null : OverviewPresentation.FormatMouseSummary(mouse);
         SetShare(overview.MouseCount.HasValue ? keyboardCount : 0, overview.MouseCount ?? 0);
         SetRankings(overview.KeyboardRanking, overview.MouseRanking);
