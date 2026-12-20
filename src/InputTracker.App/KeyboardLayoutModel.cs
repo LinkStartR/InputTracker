@@ -25,7 +25,7 @@ internal sealed record KeyboardLayoutKey(
 
 internal sealed class KeyboardLayoutModel
 {
-    internal const double CanvasWidth = 1180;
+    internal const double CanvasWidth = 1208;
     internal const double CanvasHeight = 340;
     private const double KeyWidth = 50;
     private const double KeyHeight = 48;
@@ -67,12 +67,12 @@ internal sealed class KeyboardLayoutModel
         {
             double groupGap = (index / 4) * 12;
             Add(keys, functionCodes[index], false, false, $"F{index + 1}", KeyboardRegion.Function,
-                112 + (index * (KeyWidth + Gap)) + groupGap, 0);
+                138 + (index * (KeyWidth + Gap)) + groupGap, 0);
         }
 
-        Add(keys, 0x37, true, false, "PrtSc", KeyboardRegion.Navigation, 790, 0);
-        Add(keys, 0x46, false, false, "ScrLk", KeyboardRegion.Navigation, 844, 0);
-        Add(keys, 0x45, false, true, "Pause", KeyboardRegion.Navigation, 898, 0);
+        Add(keys, 0x37, true, false, "PrtSc", KeyboardRegion.Navigation, 822, 0);
+        Add(keys, 0x46, false, false, "ScrLk", KeyboardRegion.Navigation, 876, 0);
+        Add(keys, 0x45, false, true, "Pause", KeyboardRegion.Navigation, 930, 0);
 
         AddRow(keys, 0, 60, KeyboardRegion.Main,
             K("`", 0x29), K("1", 0x02), K("2", 0x03), K("3", 0x04), K("4", 0x05),
@@ -91,9 +91,9 @@ internal sealed class KeyboardLayoutModel
             K("C", 0x2E), K("V", 0x2F), K("B", 0x30), K("N", 0x31), K("M", 0x32), K(",", 0x33),
             K(".", 0x34), K("/", 0x35), K("RShift", 0x36, KeyboardRegion.Modifier, width: 2.75));
         AddRow(keys, 0, 284, KeyboardRegion.Modifier,
-            K("LCtrl", 0x1D), K("Win", 0x5B, e0: true), K("LAlt", 0x38),
-            K("Space", 0x39, KeyboardRegion.Main, width: 6.25), K("AltGr", 0x38, e0: true),
-            K("Win", 0x5C, e0: true), K("Menu", 0x5D, e0: true), K("RCtrl", 0x1D, e0: true));
+            K("LCtrl", 0x1D, width: 1.25), K("Win", 0x5B, e0: true, width: 1.25), K("LAlt", 0x38, width: 1.25),
+            K("Space", 0x39, KeyboardRegion.Main, width: 6.25), K("AltGr", 0x38, e0: true, width: 1.25),
+            K("Win", 0x5C, e0: true, width: 1.25), K("Menu", 0x5D, e0: true, width: 1.25), K("RCtrl", 0x1D, e0: true, width: 1.25));
 
         AddNavigation(keys);
         AddNumpad(keys);
@@ -102,21 +102,21 @@ internal sealed class KeyboardLayoutModel
 
     private static void AddNavigation(List<KeyboardLayoutKey> keys)
     {
-        Add(keys, 0x52, true, false, "Ins", KeyboardRegion.Navigation, 790, 60);
-        Add(keys, 0x47, true, false, "Home", KeyboardRegion.Navigation, 844, 60);
-        Add(keys, 0x49, true, false, "PgUp", KeyboardRegion.Navigation, 898, 60);
-        Add(keys, 0x53, true, false, "Del", KeyboardRegion.Navigation, 790, 116);
-        Add(keys, 0x4F, true, false, "End", KeyboardRegion.Navigation, 844, 116);
-        Add(keys, 0x51, true, false, "PgDn", KeyboardRegion.Navigation, 898, 116);
-        Add(keys, 0x48, true, false, "↑", KeyboardRegion.Arrow, 844, 228);
-        Add(keys, 0x4B, true, false, "←", KeyboardRegion.Arrow, 790, 284);
-        Add(keys, 0x50, true, false, "↓", KeyboardRegion.Arrow, 844, 284);
-        Add(keys, 0x4D, true, false, "→", KeyboardRegion.Arrow, 898, 284);
+        Add(keys, 0x52, true, false, "Ins", KeyboardRegion.Navigation, 822, 60);
+        Add(keys, 0x47, true, false, "Home", KeyboardRegion.Navigation, 876, 60);
+        Add(keys, 0x49, true, false, "PgUp", KeyboardRegion.Navigation, 930, 60);
+        Add(keys, 0x53, true, false, "Del", KeyboardRegion.Navigation, 822, 116);
+        Add(keys, 0x4F, true, false, "End", KeyboardRegion.Navigation, 876, 116);
+        Add(keys, 0x51, true, false, "PgDn", KeyboardRegion.Navigation, 930, 116);
+        Add(keys, 0x48, true, false, "↑", KeyboardRegion.Arrow, 876, 228);
+        Add(keys, 0x4B, true, false, "←", KeyboardRegion.Arrow, 822, 284);
+        Add(keys, 0x50, true, false, "↓", KeyboardRegion.Arrow, 876, 284);
+        Add(keys, 0x4D, true, false, "→", KeyboardRegion.Arrow, 930, 284);
     }
 
     private static void AddNumpad(List<KeyboardLayoutKey> keys)
     {
-        const double x = 974;
+        const double x = 996;
         Add(keys, 0x45, false, false, "Num", KeyboardRegion.Numpad, x, 60);
         Add(keys, 0x35, true, false, "/", KeyboardRegion.Numpad, x + 54, 60);
         Add(keys, 0x37, false, false, "*", KeyboardRegion.Numpad, x + 108, 60);
@@ -212,7 +212,7 @@ internal sealed record KeyboardHeatmapKey(
     int HeatLevel)
 {
     public string CountText => PressCount == 0 ? "0" : PressCount.ToString("N0");
-    public string AccessibleLabel => $"{Label}，{PressCount:N0} 次";
+    public string AccessibleLabel => $"{Label}  ·  {PressCount:N0} 次  ·  按住 {HoldDurationMicroseconds / 1_000_000d:N2} 秒";
 }
 
 internal sealed record KeyboardHeatmapPresentation(

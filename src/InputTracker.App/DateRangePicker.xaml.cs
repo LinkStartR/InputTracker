@@ -187,8 +187,8 @@ public partial class DateRangePicker : System.Windows.Controls.UserControl
         StartDateText.Text = FormatFullDate(_pending.StartDate);
         EndDateText.Text = FormatFullDate(_pending.EndDate);
         SelectionHintText.Text = _pending.IsWaitingForEndDate
-            ? "再点一个日期，完成范围选择。"
-            : "点一下选择开始，再点一下选择结束。";
+            ? "请选择结束日期。"
+            : "依次选择开始日期和结束日期。";
         DayItems.ItemsSource = _pending.BuildMonth(_displayMonth);
         DateOnly maximumMonth = new(_maximumDate.Year, _maximumDate.Month, 1);
         NextMonthButton.IsEnabled = _displayMonth < maximumMonth;

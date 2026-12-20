@@ -6,7 +6,8 @@ namespace InputTracker;
 internal enum UiThemeKind
 {
     Light,
-    Dark
+    Dark,
+    System
 }
 
 internal sealed record UiThemePalette(
@@ -29,25 +30,69 @@ internal sealed record UiThemePalette(
 internal static class UiThemeCatalog
 {
     public static UiThemePalette Light { get; } = new(
-        "#FFF4F8F7", "#FFFFFFFF", "#FFEEF6F3", "#FF18332F", "#FF5B7068",
-        "#FFDCE8E3", "#FF087F75", "#FFE4F4EF", "#FFFFFFFF", "#FF075F57",
-        "#FF5B7068", "#FFE4F4EF", "#FFFFFFFF",
-        ["#FFE3EDEA", "#FFCFE6E0", "#FF8FC9BE", "#FF37AC9C", "#FF146B5F", "#FF0A3A34"],
+        "#FFFFFFFF", "#FFFFFFFF", "#FFE6EFF9", "#FF112C49", "#FF344F6B",
+        "#FFCCDDEF", "#FF115FAF", "#FFD7EAFE", "#FFF3F8FF", "#FF124C8B",
+        "#FF344F6B", "#FFFFFFFF", "#FFFFFFFF",
+        ["#FFE8EFF9", "#FFCADAFF", "#FF96BEFA", "#FF629FE9", "#FF2265B7", "#FF123C82"],
         ["#FF0F172A", "#FF0F172A", "#FF0F172A", "#FF0F172A", "#FFFFFFFF", "#FFFFFFFF"]);
 
     public static UiThemePalette Dark { get; } = new(
-        "#FF101C1A", "#FF182824", "#FF1C3029", "#FFEAF4EF", "#FFADC2B8",
-        "#FF2C433B", "#FF5BD0B5", "#FF203D34", "#FF0B1614", "#FFF2FBF7",
-        "#FF9FB5AC", "#FF1D3A33", "#FF08201B",
-        ["#FF1F3A35", "#FF25544A", "#FF2A7263", "#FF43A08C", "#FF5BD0B5", "#FFA8EDD9"],
+        "#FF101D35", "#FF1B304E", "#FF293F5D", "#FFEDF6FF", "#FFC5D8F4",
+        "#FF38516F", "#FF98CCFF", "#FF284D75", "#FF1D3553", "#FFEDF6FF",
+        "#FFC5D8F4", "#FF125599", "#FF092441",
+        ["#FF24374F", "#FF2B5079", "#FF33659D", "#FF6EA4F1", "#FF98CCFF", "#FFCEEAFF"],
         ["#FFF8FAFC", "#FFF8FAFC", "#FFF8FAFC", "#FF0F172A", "#FF0F172A", "#FF0F172A"]);
 }
 
 internal static class UiThemeController
 {
+    private static bool _followSystem;
+
+    public static void StopFollowingSystem()
+    {
+        if (!_followSystem) return;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        _followSystem = false;
+    }
+
+    private static void OnPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs args)
+    {
+        var app = System.Windows.Application.Current;
+        app?.Dispatcher.InvokeAsync(() =>
+        {
+            if (_followSystem) ApplyPalette(app.Resources, ReadSystemTheme());
+        });
+    }
+
+    private static UiThemeKind ReadSystemTheme()
+    {
+        try
+        {
+            return Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "AppsUseLightTheme", 1) is 0 ? UiThemeKind.Dark : UiThemeKind.Light;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+        {
+            return UiThemeKind.Light;
+        }
+    }
+
     public static void Apply(ResourceDictionary resources, UiThemeKind theme)
     {
         ArgumentNullException.ThrowIfNull(resources);
+        StopFollowingSystem();
+        if (theme == UiThemeKind.System)
+        {
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+            _followSystem = true;
+            theme = ReadSystemTheme();
+        }
+        ApplyPalette(resources, theme);
+    }
+
+    private static void ApplyPalette(ResourceDictionary resources, UiThemeKind theme)
+    {
         UiThemePalette palette = theme == UiThemeKind.Dark ? UiThemeCatalog.Dark : UiThemeCatalog.Light;
 
         SetColor(resources, "WindowBackgroundColor", palette.WindowBackground);
@@ -64,6 +109,11 @@ internal static class UiThemeController
         SetColor(resources, "SidebarSelectionColor", palette.SidebarSelection);
         SetColor(resources, "AccentTextColor", palette.AccentText);
 
+        SetBrush(resources, "LandscapeTint", theme == UiThemeKind.Dark ? "#99102341" : "#22F3FAFF");
+        SetBrush(resources, "GlassSurface", theme == UiThemeKind.Dark ? "#DE112641" : "#DDF8FBFF");
+        SetBrush(resources, "GlassEdge", theme == UiThemeKind.Dark ? "#364CA4E9" : "#AAFFFFFF");
+        SetBrush(resources, "NavigationSurface", theme == UiThemeKind.Dark ? "#77203356" : "#78FFFFFF");
+        SetBrush(resources, "RecordingBrush", theme == UiThemeKind.Dark ? "#FF65EDC2" : "#FF067863");
         SetBrush(resources, "WindowBackgroundBrush", palette.WindowBackground);
         SetBrush(resources, "CardBackgroundBrush", palette.CardBackground);
         SetBrush(resources, "SubtleBackgroundBrush", palette.SubtleBackground);
@@ -71,6 +121,7 @@ internal static class UiThemeController
         SetBrush(resources, "SecondaryTextBrush", palette.SecondaryText);
         SetBrush(resources, "BorderBrush", palette.Border);
         SetBrush(resources, "AccentBrush", palette.Accent);
+        SetBrush(resources, "MouseAccentBrush", theme == UiThemeKind.Dark ? "#FFFBB7DB" : "#FF913F77");
         SetBrush(resources, "AccentSoftBrush", palette.AccentSoft);
         SetBrush(resources, "SidebarBackgroundBrush", palette.SidebarBackground);
         SetBrush(resources, "SidebarTextBrush", palette.SidebarText);

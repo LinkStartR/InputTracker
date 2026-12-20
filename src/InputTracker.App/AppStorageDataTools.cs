@@ -167,7 +167,7 @@ internal sealed class AppStorageDataToolsController
         {
             if ((_capture.CurrentStatus.PauseReasons & PauseReason.User) == 0)
             {
-                throw new InvalidOperationException("创建备份前必须由用户明确点击暂停；InputTracker 不会为备份自动暂停或自动恢复。");
+                throw new InvalidOperationException("创建备份前，请手动暂停记录。备份完成后可点击“继续记录”。");
             }
 
             StorageServiceHealth health = _storage.Health;
@@ -199,7 +199,7 @@ internal sealed class AppStorageDataToolsController
                 .SingleOrDefault(value => value.DeviceId == deviceId);
             if (device is null || device.Kind != expectedKind)
             {
-                throw new InvalidDataException("删除预览目标设备不存在或类型与明确选择不一致。");
+                throw new InvalidDataException("找不到匹配的设备，请重新选择。");
             }
 
             StorageDeletionPreview preview = await _storage.PreviewDeletionAsync(
@@ -212,15 +212,15 @@ internal sealed class AppStorageDataToolsController
             {
                 StorageDeletionCapability.BlockedByCurrentFormat =>
                     preview.KeyboardAggregateCount + preview.MouseButtonAggregateCount == 0
-                        ? $"这个{(expectedKind == StorageDeviceKind.Keyboard ? "键盘" : "鼠标")}在当前范围内没有可删除的记录。"
-                        : $"这个范围切到了某个统计日的中间，无法准确删除，因此没有改动数据。{preview.BlockedReason}",
+                        ? "所选设备在这段时间内没有可删除的记录。"
+                        : "只能按完整的统计日删除记录。请调整日期范围后重试，现有数据未更改。",
                 StorageDeletionCapability.ExactKeyboardDailyAggregates =>
                     $"将删除 {preview.KeyboardPressCount:N0} 次按键（{preview.KeyboardAggregateCount:N0} 条统计），执行前会自动备份。",
                 StorageDeletionCapability.ExactMouseButtonDailyAggregates =>
                     $"将删除 {preview.MouseButtonPressCount:N0} 次鼠标按键（{preview.MouseButtonAggregateCount:N0} 条统计），执行前会自动备份。",
                 StorageDeletionCapability.ExactGamepadDailyAggregates =>
                     $"将删除 {preview.GamepadPressCount:N0} 次手柄按键（{preview.GamepadAggregateCount:N0} 条统计），执行前会自动备份。",
-                _ => "删除能力状态未知，未执行任何删除。"
+                _ => "暂时无法确认可删除的记录，数据未更改。"
             };
             var display = new StorageDeletionDisplay(preview, expectedKind, status);
             _preparedDeletion = display;
@@ -237,7 +237,7 @@ internal sealed class AppStorageDataToolsController
         return await RunExclusiveAsync(() => Task.Run(() =>
         {
             if (!finalConfirmed)
-                throw new InvalidOperationException("删除需要明确的最终确认。");
+                throw new InvalidOperationException("请确认要删除的记录。");
             EnsureUserPausedAtSafeStorageBoundary("删除");
             if (!ReferenceEquals(Interlocked.Exchange(ref _preparedDeletion, null), display))
                 throw new InvalidOperationException("删除预览已失效，请重新查看范围后再确认。");
@@ -264,7 +264,7 @@ internal sealed class AppStorageDataToolsController
             if (!devices.Any(value => value.DeviceId == keyboardDeviceId && value.Kind == StorageDeviceKind.Keyboard)
                 || !devices.Any(value => value.DeviceId == mouseDeviceId && value.Kind == StorageDeviceKind.Mouse))
             {
-                throw new InvalidDataException("全部删除需要各选择一个有效的键盘和鼠标。");
+                throw new InvalidDataException("请选择一台键盘和一只鼠标。");
             }
 
             StorageDeletionBatchPreview preview = await _storage.PreviewDeletionBatchAsync(
@@ -279,7 +279,7 @@ internal sealed class AppStorageDataToolsController
                 ? $"将删除 {preview.KeyboardPressCount:N0} 次键盘按键和 {preview.MouseButtonPressCount:N0} 次鼠标按键，执行前会自动备份。"
                 : preview.KeyboardAggregateCount + preview.MouseButtonAggregateCount == 0
                     ? "当前日期范围内没有可删除的键盘或鼠标按键记录。"
-                    : $"这个范围切到了某个统计日的中间，无法准确删除，因此没有改动数据。{preview.BlockedReason}";
+                    : "只能按完整的统计日删除记录。请调整日期范围后重试，现有数据未更改。";
             var display = new StorageDeletionBatchDisplay(preview, status);
             _preparedDeletion = display;
             return display;
@@ -295,7 +295,7 @@ internal sealed class AppStorageDataToolsController
         return await RunExclusiveAsync(() => Task.Run(() =>
         {
             if (!finalConfirmed)
-                throw new InvalidOperationException("删除需要明确的最终确认。");
+                throw new InvalidOperationException("请确认要删除的记录。");
             EnsureUserPausedAtSafeStorageBoundary("删除");
             if (!ReferenceEquals(Interlocked.Exchange(ref _preparedDeletion, null), display))
                 throw new InvalidOperationException("删除预览已失效，请重新查看范围后再确认。");
@@ -315,13 +315,13 @@ internal sealed class AppStorageDataToolsController
         if (capture.State != InputCaptureState.Paused
             || (capture.PauseReasons & PauseReason.User) == 0)
         {
-            throw new InvalidOperationException($"{operationName}前，请先点击页面顶部的“暂停采集”。");
+            throw new InvalidOperationException($"{operationName}前，请点击窗口顶部的“暂停记录”。");
         }
 
         StorageServiceHealth storage = _storage.Health;
         if (storage.State != StorageServiceState.Paused || storage.AcceptingWrites)
         {
-            throw new InvalidOperationException($"{operationName}尚未到达安全暂停状态，请稍后重试。");
+            throw new InvalidOperationException($"记录尚未完全暂停，请稍后重试。");
         }
     }
 
@@ -344,28 +344,28 @@ internal sealed class AppStorageDataToolsController
             relative,
             Confirmed: false,
             CanExecute: false,
-            "恢复备份已验证；尚未停止采集或更改数据。请阅读最终确认后再继续。");
+            "备份已验证。确认恢复前，现有数据不会改变。");
     }
 
     private RestoreLease TransferToRestoreCore(RestoreSelection selection, bool finalConfirmed)
     {
         ArgumentNullException.ThrowIfNull(selection);
         if (!finalConfirmed)
-            throw new InvalidOperationException("离线恢复需要明确的最终二次确认。");
+            throw new InvalidOperationException("请再次确认是否恢复备份。");
 
         InputCaptureStatus capture = _capture.CurrentStatus;
         if (capture.State != InputCaptureState.Paused
             || (capture.PauseReasons & PauseReason.User) == 0)
         {
             throw new InvalidOperationException(
-                "离线恢复前必须由用户明确暂停；锁屏或系统挂起不构成恢复授权。");
+                "恢复备份前，请手动暂停记录。锁屏或休眠时的自动暂停不适用。");
         }
 
         StorageServiceHealth storage = _storage.Health;
         if (storage.State != StorageServiceState.Paused || storage.AcceptingWrites)
         {
             throw new InvalidOperationException(
-                "Storage 未到达暂停且拒绝新写入的离线恢复边界。");
+                "本地数据仍在写入，请稍后再恢复备份。");
         }
 
         lock (_lifecycleGate)
@@ -381,7 +381,7 @@ internal sealed class AppStorageDataToolsController
     public RestoreInteraction TryBeginInteraction()
     {
         if (!_operationGate.Wait(0))
-            throw new InvalidOperationException("已有本地数据操作或恢复选择正在执行；请等待其完成后重试。");
+            throw new InvalidOperationException("正在处理其他数据，请稍后重试。");
         lock (_lifecycleGate)
         {
             if (_closing)
@@ -426,7 +426,7 @@ internal sealed class AppStorageDataToolsController
         ThrowIfClosing();
         if (!await _operationGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException("已有本地数据操作正在执行；请等待其完成后重试。");
+            throw new InvalidOperationException("正在处理其他数据，请稍后重试。");
         }
 
         try
@@ -457,7 +457,7 @@ internal sealed class AppStorageDataToolsController
             AppStorageDataToolsController current = _owner
                 ?? throw new ObjectDisposedException(nameof(RestoreInteraction));
             if (_validatedSelection is not null)
-                throw new InvalidOperationException("同一次恢复交互只能验证一个备份选择。");
+                throw new InvalidOperationException("每次只能验证一个备份文件。");
             current.ThrowIfClosing();
             return _validatedSelection = current.ValidateRestoreSelectionCore(selectedPath);
         }
@@ -467,7 +467,7 @@ internal sealed class AppStorageDataToolsController
             AppStorageDataToolsController current = _owner
                 ?? throw new ObjectDisposedException(nameof(RestoreInteraction));
             if (!ReferenceEquals(selection, _validatedSelection))
-                throw new InvalidOperationException("只能转交本次交互实际验证过的恢复选择。");
+                throw new InvalidOperationException("请重新选择并验证要恢复的备份。");
             RestoreLease lease = current.TransferToRestoreCore(selection, finalConfirmed);
             _owner = null;
             _validatedSelection = null;
@@ -486,7 +486,7 @@ internal sealed class AppStorageDataToolsController
         private AppOfflineRestoreRequest? _request = request;
 
         public AppOfflineRestoreRequest Consume() => Interlocked.Exchange(ref _request, null)
-            ?? throw new InvalidOperationException("恢复 lease 已被使用，不能重复执行。");
+            ?? throw new InvalidOperationException("本次恢复已提交，请勿重复操作。");
     }
 
     private string Timestamp() => _clock().UtcDateTime.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
@@ -495,7 +495,7 @@ internal sealed class AppStorageDataToolsController
     {
         string current = _programDirectory;
         if (!Directory.Exists(current) || (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("程序目录缺失或为 reparse point。");
+            throw new InvalidDataException("找不到程序文件夹，或该文件夹是链接。");
         foreach (string part in Path.GetRelativePath(
             _programDirectory, Path.GetDirectoryName(filePath)!).Split(
                 [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
@@ -503,9 +503,9 @@ internal sealed class AppStorageDataToolsController
         {
             current = Path.Combine(current, part);
             if (!Directory.Exists(current) || (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("恢复路径目录链缺失或包含 reparse point。");
+                throw new InvalidDataException("备份所在的文件夹不存在，或路径中包含链接。");
         }
         if (File.Exists(filePath) && (File.GetAttributes(filePath) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("恢复文件不能是 reparse point。");
+            throw new InvalidDataException("请选择原始备份文件，不能使用链接。");
     }
 }

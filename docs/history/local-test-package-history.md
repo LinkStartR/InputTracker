@@ -93,3 +93,9 @@
 | 测试包 | 实现提交 | 当轮目的与反馈 |
 |---|---|---|
 | `teal-ui-20261016-9006802` | `90068020e4dc7497dc7bbbd8eff9fc8f4edce80d` | 在青色界面刷新之上补齐设计稿要求的线稿细节：每个键帽增加下侧倒角线，键盘机身增加双层外框与前沿薄边以表现厚度，手柄画布中央补一个装饰键（固定主题色，仅外形展示；位于热度点位容器之外、不绑定 `HeatLevel`、`IsHitTestVisible=False`，并有 `GamepadCentreKeyIsDecorativeAndCarriesNoStatistics` 守住这条边界）。装饰键的位置按底图像素实测取得（画布 321,182 起 35×23），与 View/Menu 两点的中点一致。Portable 共 518 项通过、0 失败、0 跳过（Acceptance 32、App 211、Input 53、Storage 222），54 个 gate 通过；新包初始无 `data/`、`backups/` 或设置文件，共 484 个文件，与验收发布目录逐文件 SHA-256 一致，`--self-check` 退出码 0（本轮起改用 `Start-Process -Wait` 实测：此前的 `&` 调用对 GUI 子系统程序不会等待、取不到退出码）。真实硬件、锁屏/挂起、接收器重连和完整多分辨率/DPI/主题视觉矩阵仍待用户现场验收；自动测试不代表硬件验收或正式发布。 |
+
+## 2026-10-17 交互状态测试包
+
+| 测试包 | 实现提交 | 当轮目的与反馈 |
+|---|---|---|
+| `teal-ui-20261017-5904427` | `59044276b213dd3fdcb1c5496c2cbe6f8882348d` | 补齐交互审查（`interaction-checklist.md` 第 62–68 行）指出的四项状态缺口：标题栏按钮增加禁用态（不透明度 0.4、光标回箭头）；同意窗与手柄确认窗的按钮样式增加禁用态（同样 0.4）；主题选择按钮改为显示当前选中主题（选中用 `SoftButtonStyle`、未选中用 `QuietButtonStyle`），此前只靠下方状态文字提示；导航 Tab 增加按下反馈。导航这一项不能用模板触发器直接写：`TabItem` 派生自 `HeaderedContentControl`，没有 `IsPressed` 模板属性，写成 `Trigger Property="IsPressed"` 会得到编译错误 `MC4109`，因此改用 `EventTrigger` + `Storyboard`——`PreviewMouseDown` 将 `NavigationChrome` 不透明度压到 0.7，`PreviewMouseUp` 与 `MouseLeave` 恢复为 1，其中 `MouseLeave` 兼作"按下后拖出再松开"的兜底。新增 `InteractiveTemplatesExposeDisabledAndPressFeedbackStates` 与 `ThemeChoiceButtonsShowTheActiveTheme` 两条测试守住上述边界。Portable 共 520 项通过、0 失败、0 跳过（Acceptance 32、App 213、Input 53、Storage 222），54 个 gate 通过；新包初始无 `data/`、`backups/` 或设置文件，共 484 个文件，与验收发布目录逐文件 SHA-256 一致，`--self-check` 退出码 0（`Start-Process -Wait` 实测）。真实硬件、锁屏/挂起、接收器重连和完整多分辨率/DPI/主题视觉矩阵仍待用户现场验收；自动测试不代表硬件验收或正式发布。 |

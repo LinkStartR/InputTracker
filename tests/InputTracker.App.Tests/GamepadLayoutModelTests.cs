@@ -65,6 +65,24 @@ public sealed class GamepadLayoutModelTests
     }
 
     [Fact]
+    public void ButtonPositionsFollowThePhysicalLayout()
+    {
+        var positions = GamepadLayoutModel.CreateXboxLayout().ToDictionary(point => point.Position);
+        var north = positions[GamepadPhysicalPosition.North];
+        var south = positions[GamepadPhysicalPosition.South];
+        var west = positions[GamepadPhysicalPosition.West];
+        var east = positions[GamepadPhysicalPosition.East];
+
+        Assert.True(north.Y < west.Y && west.Y < south.Y);
+        Assert.True(west.X < north.X && north.X < east.X);
+        Assert.True(positions[GamepadPhysicalPosition.LeftTrigger].Y < positions[GamepadPhysicalPosition.LeftShoulder].Y);
+        Assert.True(positions[GamepadPhysicalPosition.RightTrigger].Y < positions[GamepadPhysicalPosition.RightShoulder].Y);
+        Assert.True(positions[GamepadPhysicalPosition.LeftStickPress].Y < positions[GamepadPhysicalPosition.DpadUp].Y);
+        Assert.True(positions[GamepadPhysicalPosition.RightStickPress].Y > south.Y);
+        Assert.Equal(positions.Count, positions.Values.Select(point => (point.X, point.Y)).Distinct().Count());
+    }
+
+    [Fact]
     public void CreateXboxLayout_ShortensSystemHotspotLabelsWithoutChangingAccessibleNames()
     {
         IReadOnlyList<GamepadHeatmapPosition> positions = GamepadLayoutModel.CreateXboxLayout();

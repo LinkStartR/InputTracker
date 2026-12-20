@@ -6,8 +6,10 @@ public sealed class DeviceAliasUiTests
     public void KeyboardAndMousePagesExposeBoundedSaveAndClearControls()
     {
         string root = FindRepositoryRoot();
-        string xaml = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "MainWindow.xaml"));
-        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "MainWindow.xaml.cs"));
+        string views = Path.Combine(root, "src", "InputTracker.App", "Views");
+        string xaml = File.ReadAllText(Path.Combine(views, "KeyboardPage.xaml"))
+            + File.ReadAllText(Path.Combine(views, "MousePage.xaml"));
+        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "DeviceAliasEditor.cs"));
 
         Assert.Contains("x:Name=\"KeyboardAliasInput\"", xaml);
         Assert.Contains("x:Name=\"MouseAliasInput\"", xaml);
@@ -19,14 +21,16 @@ public sealed class DeviceAliasUiTests
         Assert.Contains("SetDeviceAliasAsync", code);
     }
 
-    [Fact]
-    public void SelectionChangeWaitsUntilAllAliasControlsExist()
+    [Theory]
+    [InlineData("KeyboardPage.xaml.cs")]
+    [InlineData("MousePage.xaml.cs")]
+    public void SelectionChangeWaitsUntilAllAliasControlsExist(string file)
     {
         string root = FindRepositoryRoot();
-        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "MainWindow.xaml.cs"));
+        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Views", file));
         int handler = code.IndexOf("private async void QuerySelection_Changed", StringComparison.Ordinal);
-        int readinessGuard = code.IndexOf("if (!AreDeviceAliasEditorsReady()) return;", handler, StringComparison.Ordinal);
-        int editorUpdate = code.IndexOf("UpdateDeviceAliasEditors();", handler, StringComparison.Ordinal);
+        int readinessGuard = code.IndexOf("if (_editor is null || _editor.IsUpdating) return;", handler, StringComparison.Ordinal);
+        int editorUpdate = code.IndexOf("await _editor.SelectionChangedAsync();", handler, StringComparison.Ordinal);
 
         Assert.True(handler >= 0);
         Assert.True(readinessGuard > handler);

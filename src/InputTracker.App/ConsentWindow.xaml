@@ -14,7 +14,7 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="0"
-                            GlassFrameThickness="0" CornerRadius="8"
+                            GlassFrameThickness="0" CornerRadius="12"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
@@ -31,7 +31,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonChrome" CornerRadius="7"
+                        <Border x:Name="ButtonChrome" CornerRadius="8"
                                 Padding="{TemplateBinding Padding}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
@@ -65,7 +65,7 @@
         </Style>
     </Window.Resources>
 
-    <Border CornerRadius="8" BorderThickness="1"
+    <Border CornerRadius="12" BorderThickness="1"
             BorderBrush="{DynamicResource BorderBrush}"
             Background="{DynamicResource WindowBackgroundBrush}">
         <Grid>
@@ -90,14 +90,14 @@
                           Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.4" />
                 </Button>
             </Grid>
-            <StackPanel Grid.Row="1" Margin="28,18,28,26">
-                <TextBlock Text="开始记录输入统计" FontSize="22" FontWeight="SemiBold" />
+            <StackPanel Grid.Row="1" Margin="32,22,32,30">
+                <TextBlock Text="开启键盘和鼠标统计？" FontSize="24" FontWeight="SemiBold" />
                 <TextBlock Margin="0,8,0,0" FontSize="14"
                            Foreground="{DynamicResource SecondaryTextBrush}"
-                           Text="InputTracker 会在后台统计键盘和鼠标的使用次数。" />
+                           Text="统计在后台运行，可随时暂停或退出。" />
 
                 <Border Margin="0,20,0,0" Padding="16,15"
-                        CornerRadius="8" BorderThickness="1"
+                        CornerRadius="12" BorderThickness="1"
                         BorderBrush="{DynamicResource BorderBrush}"
                         Background="{DynamicResource CardBackgroundBrush}">
                     <StackPanel>
@@ -110,7 +110,7 @@
 
                 <TextBlock Margin="0,16,0,0" FontSize="13" TextWrapping="Wrap"
                            Foreground="{DynamicResource SecondaryTextBrush}"
-                           Text="同意后开始统计。数据保存在程序文件夹，可随时暂停或退出。" />
+                           Text="同意后开始统计，数据仅存于本机程序目录。" />
                 <StackPanel Margin="0,24,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="暂不开始" Width="112" Margin="0,0,10,0"
                             IsCancel="True" Style="{StaticResource ChoiceButtonStyle}" />

@@ -7,7 +7,7 @@ public sealed class StartupAndDpiConfigurationTests
     [Fact]
     public void StartupStatusUsesShortEnabledAndDisabledMessages()
     {
-        string code = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App", "MainWindow.xaml.cs"));
+        string code = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App", "Views", "SettingsPage.xaml.cs"));
 
         Assert.Contains("? \"开机启动已开启。\"", code, StringComparison.Ordinal);
         Assert.Contains(": \"开机启动已关闭。\";", code, StringComparison.Ordinal);
@@ -33,14 +33,14 @@ public sealed class StartupAndDpiConfigurationTests
     public void StartupButtonsAreDisabledAndExplainedWhenNoStartupFolderIsAvailable()
     {
         string root = FindRepositoryRoot();
-        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "MainWindow.xaml.cs"));
-        string xaml = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "MainWindow.xaml"));
+        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Views", "SettingsPage.xaml.cs"));
+        string xaml = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Views", "SettingsPage.xaml"));
 
         Assert.Contains("x:Name=\"EnableStartupButton\"", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DisableStartupButton\"", xaml, StringComparison.Ordinal);
         Assert.Contains("EnableStartupButton.IsEnabled = false;", code, StringComparison.Ordinal);
         Assert.Contains("DisableStartupButton.IsEnabled = false;", code, StringComparison.Ordinal);
-        Assert.Contains("没有可用的 Startup 文件夹", code, StringComparison.Ordinal);
+        Assert.Contains("找不到 Windows 启动文件夹", code, StringComparison.Ordinal);
     }
 
     private static string FindRepositoryRoot()

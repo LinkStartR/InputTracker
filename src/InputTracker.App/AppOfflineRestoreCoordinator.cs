@@ -81,7 +81,7 @@ internal sealed class AppOfflineRestoreCoordinator(
             await RunAsync(_runtime.QuiesceUiAsync);
             Run(() => _runtime.PublishStatus(new AppOfflineRestoreStatus(
                 AppOfflineRestorePhase.Restoring,
-                "正在停止采集并释放本地数据所有权；恢复完成前不会重新开始采集。",
+                "正在停止记录并关闭数据文件。恢复期间不会记录新的按键。",
                 null,
                 CaptureConfirmedClosed: false)));
             Run(_runtime.ReleaseSystemEventBridge);
@@ -128,7 +128,7 @@ internal sealed class AppOfflineRestoreCoordinator(
                     StorageRestoreResult result = await _runtime.RestoreOfflineAsync(request.RelativePath);
                     Run(() => _runtime.PublishStatus(new AppOfflineRestoreStatus(
                         AppOfflineRestorePhase.SucceededAwaitExit,
-                        "离线恢复成功。InputTracker 将退出；请手动重新启动以重新取得 Storage 所有权。",
+                        "备份已恢复。InputTracker 即将退出，请重新打开应用查看数据。",
                         result.PreRestoreBackup.Path,
                         CaptureConfirmedClosed: true)));
                 }
@@ -143,8 +143,8 @@ internal sealed class AppOfflineRestoreCoordinator(
                             ? AppOfflineRestorePhase.RecoveryRequired
                             : AppOfflineRestorePhase.FailedAwaitExit,
                         recoveryRequired
-                            ? $"离线恢复中断，检测到待恢复日志；下次启动会先尝试恢复一致状态。{error.Message}"
-                            : $"离线恢复失败，当前进程不会重新打开 Storage 或恢复采集。{error.Message}",
+                            ? $"恢复中断。下次启动时，应用会先尝试修复未完成的恢复操作。{error.Message}"
+                            : $"恢复失败。应用将退出，本次不会继续记录。{error.Message}",
                         null,
                         CaptureConfirmedClosed: true)));
                 }
@@ -153,7 +153,7 @@ internal sealed class AppOfflineRestoreCoordinator(
             {
                 Run(() => _runtime.PublishStatus(new AppOfflineRestoreStatus(
                     AppOfflineRestorePhase.FailedAwaitExit,
-                    $"离线恢复在停止边界失败，未调用恢复入口；当前进程不会恢复采集。{firstError?.Message}",
+                    $"无法完成恢复准备，尚未开始替换数据。应用将退出。{firstError?.Message}",
                     null,
                     captureConfirmedClosed)));
             }

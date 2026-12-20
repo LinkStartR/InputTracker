@@ -163,7 +163,7 @@ public sealed class OfflineRestoreAcceptanceTests
         string controller = ReadAppSource("AppStorageDataTools.cs");
         string coordinator = ReadAppSource("AppOfflineRestoreCoordinator.cs");
         string application = ReadAppSource("App.xaml.cs");
-        string window = ReadAppSource("MainWindow.xaml.cs");
+        string window = ReadAppSource("MainWindow.xaml.cs") + ReadAppSource("Views/DataToolsPage.xaml.cs");
         string collection = ReadAppSource("CollectionController.cs");
 
         Assert.Contains("PauseReason.User", controller, StringComparison.Ordinal);

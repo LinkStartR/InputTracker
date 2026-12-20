@@ -26,14 +26,20 @@ public sealed class UiPresentationTests
     {
         string path = Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App", fileName);
         Assert.DoesNotContain(forbidden, File.ReadAllText(path), StringComparison.Ordinal);
+        if (fileName.StartsWith("MainWindow.", StringComparison.Ordinal))
+        {
+            string pattern = fileName.EndsWith(".cs", StringComparison.Ordinal) ? "*.cs" : "*.xaml";
+            foreach (string view in Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(path)!, "Views"), pattern))
+                Assert.DoesNotContain(forbidden, File.ReadAllText(view), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
     public void MousePageShowsButtonCountsWithoutTrajectoryControls()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
-        Assert.Contains("Header=\"鼠标按键\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"鼠标\"", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("MouseCanvasGrid", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("MousePlaybackPlayButton", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("鼠标轨迹", windowXaml, StringComparison.Ordinal);
@@ -79,7 +85,7 @@ public sealed class UiPresentationTests
         XDocument appDocument = LoadXaml("App.xaml");
         XElement appRoot = Assert.IsType<XElement>(appDocument.Root);
         string appXaml = appDocument.ToString(SaveOptions.DisableFormatting);
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
         Assert.Contains("{DynamicResource", appXaml, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource WindowBackgroundBrush}", windowXaml, StringComparison.Ordinal);
@@ -101,7 +107,7 @@ public sealed class UiPresentationTests
     [Fact]
     public void GamepadHeatSpotUsesStyleDrivenDynamicFillForEveryHeatLevel()
     {
-        XElement root = Assert.IsType<XElement>(LoadXaml("MainWindow.xaml").Root);
+        XElement root = Assert.IsType<XElement>(LoadXaml("Themes/Devices.xaml").Root);
         XElement template = root.Descendants(Presentation + "DataTemplate")
             .Single(element => (string?)element.Attribute(Xaml + "Key") == "GamepadHeatmapPositionTemplate");
         XElement ellipse = template.Descendants(Presentation + "Ellipse")
@@ -134,7 +140,7 @@ public sealed class UiPresentationTests
     [Fact]
     public void GamepadCentreKeyIsDecorativeAndCarriesNoStatistics()
     {
-        XElement root = Assert.IsType<XElement>(LoadXaml("MainWindow.xaml").Root);
+        XElement root = Assert.IsType<XElement>(LoadXaml("Views/GamepadPage.xaml").Root);
         XElement canvas = root.Descendants(Presentation + "Canvas")
             .Single(element => element.Elements(Presentation + "ItemsControl")
                 .Any(items => HasName(items, "GamepadHeatmapItems")));
@@ -161,7 +167,7 @@ public sealed class UiPresentationTests
         XElement cancel = FindNamedElement(window, "CancelButton");
         XElement message = FindNamedElement(window, "DialogMessageText");
         string gamepadActions = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "src", "InputTracker.App", "MainWindow.xaml.cs"));
+            FindRepositoryRoot(), "src", "InputTracker.App", "Views", "GamepadPage.xaml.cs"));
         gamepadActions = gamepadActions[
             gamepadActions.IndexOf("private async void GamepadDetectDevicesButton_Click", StringComparison.Ordinal)..
             gamepadActions.IndexOf("private GamepadDeviceChoice? SelectedGamepad", StringComparison.Ordinal)];
@@ -187,7 +193,7 @@ public sealed class UiPresentationTests
     [Fact]
     public void ComboBoxTemplateUsesThemeResourcesForClosedAndPopupSurfaces()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
         Assert.Contains("TargetType=\"ComboBox\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource CardBackgroundBrush}", windowXaml, StringComparison.Ordinal);
@@ -201,7 +207,7 @@ public sealed class UiPresentationTests
     [Fact]
     public void CaptionsStayReadableWithTheApplicationFont()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
         Assert.DoesNotContain("FontSize=\"10\"", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("FontSize=\"11\"", windowXaml, StringComparison.Ordinal);
@@ -212,7 +218,7 @@ public sealed class UiPresentationTests
     public void VisualShellUsesDedicatedNavigationPaletteAndRestrainedElevation()
     {
         string appXaml = LoadXaml("App.xaml").ToString(SaveOptions.DisableFormatting);
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
         Assert.Contains("x:Key=\"SidebarTextBrush\"", appXaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"SidebarMutedTextBrush\"", appXaml, StringComparison.Ordinal);
@@ -223,8 +229,9 @@ public sealed class UiPresentationTests
         Assert.Contains("Foreground=\"{DynamicResource PrimaryTextBrush}\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("RelativeSource TemplatedParent", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"NavigationGlyph\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"PART_SelectedContentHost\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("ContentSource=\"SelectedContent\" TextElement.Foreground=\"{DynamicResource PrimaryTextBrush}\"", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"鼠标按键\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"鼠标\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"GlobalCollectionBar\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DirectoryText\"", windowXaml, StringComparison.Ordinal);
     }
@@ -244,13 +251,15 @@ public sealed class UiPresentationTests
     }
 
     [Fact]
-    public void ApplicationTypographyPrefersSegoeAndDengXianWithFallbacks()
+    public void ApplicationTypographyUsesNotoAndBahnschriftWithWindowsFallbacks()
     {
         string appXaml = LoadXaml("App.xaml").ToString(SaveOptions.DisableFormatting);
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
         Assert.Contains("x:Key=\"AppTextFontFamily\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("Segoe UI Variable Text, DengXian, Microsoft YaHei UI, Microsoft YaHei, Segoe UI", appXaml, StringComparison.Ordinal);
+        Assert.Contains("Segoe UI Variable Text, Noto Sans SC, Microsoft YaHei UI, Microsoft YaHei, Segoe UI", appXaml, StringComparison.Ordinal);
+        Assert.Contains("Bahnschrift, Segoe UI Variable Display, Segoe UI", appXaml, StringComparison.Ordinal);
+        Assert.Contains("FontFamily=\"{DynamicResource MetricFontFamily}\"", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("LXGW WenKai", appXaml, StringComparison.Ordinal);
         Assert.Contains("FontFamily=\"{DynamicResource AppTextFontFamily}\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("FontSize=\"14\"", windowXaml, StringComparison.Ordinal);
@@ -263,12 +272,12 @@ public sealed class UiPresentationTests
     [Fact]
     public void NormalPageDescriptionsAvoidImplementationJargon()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
-        Assert.Contains("键盘按了多少次、鼠标点了多少次，一眼就能看到。", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("颜色越深，说明这个按键用得越多。", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("改名只方便你辨认，已有记录不会变化。同型号且无序列号的设备重连后可能混淆。", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("程序会先说明数量、创建完整备份，并在最终确认后执行。", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("键鼠按键占比", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("颜色由左向右表示使用频率从低到高。", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("改名保留原记录。无序列号的同型号设备重连后可能无法区分。", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("预览删除数量。删除前会自动创建完整备份。", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Storage", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("固定快照", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("完整枚举后的有界显示", windowXaml, StringComparison.Ordinal);
@@ -280,14 +289,14 @@ public sealed class UiPresentationTests
         Assert.DoesNotContain("只统计次数，不查看内容", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("只记使用次数，不记输入内容", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("这里只记录各个按键用了多少次", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("颜色越深，说明这个按键用得越多。", windowXaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("颜色越深，说明这个按键用得越多。不会保存", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("颜色由左向右表示使用频率从低到高。", windowXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("颜色由左向右表示使用频率从低到高。不会保存", windowXaml, StringComparison.Ordinal);
     }
 
     [Fact]
     public void DateRangesAreIndependentAndDeletionCanIncludeKeyboardAndMouse()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
 
         Assert.Contains("x:Name=\"DeletionKindSelector\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("Content=\"键盘统计\"", windowXaml, StringComparison.Ordinal);
@@ -311,7 +320,7 @@ public sealed class UiPresentationTests
         Assert.DoesNotContain("鼠标轨迹", windowXaml, StringComparison.Ordinal);
 
         string windowCode = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "src", "InputTracker.App", "MainWindow.xaml.cs"));
+            FindRepositoryRoot(), "src", "InputTracker.App", "Views", "DataToolsPage.xaml.cs"));
         Assert.Contains("DeletionKeyboardDeviceSelector.SelectedValue", windowCode, StringComparison.Ordinal);
         Assert.Contains("DeletionMouseDeviceSelector.SelectedValue", windowCode, StringComparison.Ordinal);
     }
@@ -435,7 +444,7 @@ public sealed class UiPresentationTests
     [Fact]
     public void InteractiveTemplatesExposeAnExplicitTwoPixelKeyboardFocusRing()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
         string pickerXaml = LoadXaml("DateRangePicker.xaml").ToString(SaveOptions.DisableFormatting);
 
         Assert.Contains("TargetName=\"CaptionButtonBackground\" Property=\"BorderThickness\" Value=\"2\"", windowXaml, StringComparison.Ordinal);
@@ -449,8 +458,8 @@ public sealed class UiPresentationTests
     [Fact]
     public void InteractiveTemplatesExposeDisabledAndPressFeedbackStates()
     {
-        XElement window = Assert.IsType<XElement>(LoadXaml("MainWindow.xaml").Root);
-        string windowXaml = window.ToString(SaveOptions.DisableFormatting);
+        XElement window = Assert.IsType<XElement>(LoadXaml("Themes/Navigation.xaml").Root);
+        string windowXaml = ReadInterfaceMarkup();
         string consentXaml = LoadXaml("ConsentWindow.xaml").ToString(SaveOptions.DisableFormatting);
         string gamepadXaml = LoadXaml("GamepadConfirmationWindow.xaml").ToString(SaveOptions.DisableFormatting);
 
@@ -476,16 +485,83 @@ public sealed class UiPresentationTests
     [Fact]
     public void ThemeChoiceButtonsShowTheActiveTheme()
     {
-        string windowXaml = LoadXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string windowXaml = ReadInterfaceMarkup();
         string code = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "src", "InputTracker.App", "MainWindow.xaml.cs"));
+            FindRepositoryRoot(), "src", "InputTracker.App", "Views", "SettingsPage.xaml.cs"));
 
         Assert.Contains("x:Name=\"LightThemeButton\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"SystemThemeButton\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DarkThemeButton\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("LightThemeButton.Style = (Style)FindResource(", code, StringComparison.Ordinal);
         Assert.Contains("DarkThemeButton.Style = (Style)FindResource(", code, StringComparison.Ordinal);
         Assert.Contains("theme == UiThemeKind.Light ? \"SoftButtonStyle\" : \"QuietButtonStyle\"", code, StringComparison.Ordinal);
         Assert.Contains("theme == UiThemeKind.Dark ? \"SoftButtonStyle\" : \"QuietButtonStyle\"", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OverviewAndKeyboardShareKeyGeometryAndReadableLabels()
+    {
+        var overview = LoadXaml("Views/OverviewPage.xaml").Root!;
+        var keyboard = LoadXaml("Views/KeyboardPage.xaml").Root!;
+        Assert.Equal("{StaticResource PhysicalKeyboard}", (string?)FindNamedElement(overview, "OverviewHeatmap").Attribute("Style"));
+        Assert.Equal("{StaticResource PhysicalKeyboard}", (string?)FindNamedElement(keyboard, "HeatmapItems").Attribute("Style"));
+        Assert.Equal("{StaticResource KeyboardKeyTemplate}", (string?)FindNamedElement(overview, "OverviewHeatmap").Attribute("ItemTemplate"));
+        Assert.Equal("{StaticResource KeyboardKeyTemplate}", (string?)FindNamedElement(keyboard, "HeatmapItems").Attribute("ItemTemplate"));
+        Assert.Equal("Top", (string?)FindNamedElement(LoadXaml("MainWindow.xaml").Root!, "NavigationList").Attribute("TabStripPlacement"));
+    }
+
+    [Fact]
+    public void PhysicalKeyCapsFitTheCanvasWithoutOverlapping()
+    {
+        var keys = KeyboardLayoutModel.CreateDefault().Keys;
+        foreach (var key in keys)
+        {
+            Assert.InRange(key.X, 0, KeyboardLayoutModel.CanvasWidth - key.Width);
+            Assert.InRange(key.Y, 0, KeyboardLayoutModel.CanvasHeight - key.Height);
+            foreach (var other in keys.Where(other => other.Identity != key.Identity))
+                Assert.True(key.X + key.Width <= other.X || other.X + other.Width <= key.X
+                    || key.Y + key.Height <= other.Y || other.Y + other.Height <= key.Y,
+                    $"{key.Label} overlaps {other.Label}");
+        }
+    }
+
+    [Fact]
+    public void OverviewRanksFiveKeysAndUsesDisplaySideButtonOrder()
+    {
+        var heatmap = KeyboardHeatmapPresentation.Create(KeyboardLayoutModel.CreateDefault(),
+            Enumerable.Range(1, 6).Select(i => new HeatmapCell((ushort)(i + 1), false, false, i, 0)).ToArray());
+        var overview = OverviewPresentation.Create(heatmap, new MouseButtonCounts(8, 1, 0, 4, 2));
+
+        Assert.Equal(5, overview.KeyboardRanking.Count);
+        Assert.Equal("6", overview.KeyboardRanking[0].Count);
+        Assert.Equal(0.5, overview.KeyboardRanking[3].Ratio);
+        Assert.Equal(15L, overview.MouseCount);
+        Assert.Equal(new[] { "左键", "X1", "X2", "右键", "中键" }, overview.MouseRanking.Select(row => row.Label));
+        Assert.Equal(0.5, overview.MouseRanking[1].Ratio);
+    }
+
+    [Fact]
+    public void OverviewDistinguishesMissingMouseFromZeroCounts()
+    {
+        var empty = KeyboardHeatmapPresentation.Create(KeyboardLayoutModel.CreateDefault(), []);
+        var missing = OverviewPresentation.Create(empty, null);
+        var idle = OverviewPresentation.Create(empty, MouseButtonCounts.Empty);
+
+        Assert.Empty(missing.KeyboardRanking);
+        Assert.Empty(missing.MouseRanking);
+        Assert.Null(missing.MouseCount);
+        Assert.Empty(idle.MouseRanking);
+        Assert.Equal(0L, idle.MouseCount);
+    }
+
+    private static string ReadInterfaceMarkup()
+    {
+        string directory = Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App");
+        var files = Directory.EnumerateFiles(Path.Combine(directory, "Views"), "*.xaml")
+            .Concat(Directory.EnumerateFiles(Path.Combine(directory, "Themes"), "*.xaml"))
+            .Prepend(Path.Combine(directory, "MainWindow.xaml"));
+        return string.Join(Environment.NewLine, files.Select(path =>
+            XDocument.Load(path).ToString(SaveOptions.DisableFormatting)));
     }
 
     private static XDocument LoadXaml(string fileName) =>

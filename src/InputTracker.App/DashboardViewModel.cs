@@ -116,6 +116,8 @@ internal sealed record MouseButtonCounts(
     long X1,
     long X2)
 {
+    public long Total => checked(Left + Right + Middle + X1 + X2);
+
     public static MouseButtonCounts Empty { get; } = new(0, 0, 0, 0, 0);
 }
 

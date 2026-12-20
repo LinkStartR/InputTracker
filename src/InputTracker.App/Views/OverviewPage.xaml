@@ -1,0 +1,151 @@
+<UserControl x:Class="InputTracker.OverviewPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryTextBrush}">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RankRow">
+            <Grid Height="25" ToolTip="{Binding Label}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="78" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="62" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Label}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                <ProgressBar Grid.Column="1" Height="5" Maximum="1" Value="{Binding Ratio}"
+                             Foreground="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                             AutomationProperties.Name="{Binding Label}">
+                    <ProgressBar.Template>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Border x:Name="PART_Track" Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="4">
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                        Background="{TemplateBinding Foreground}" CornerRadius="4" />
+                            </Border>
+                        </ControlTemplate>
+                    </ProgressBar.Template>
+                </ProgressBar>
+                <TextBlock Grid.Column="2" Text="{Binding Count}" HorizontalAlignment="Right"
+                           FontWeight="SemiBold" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="2,0,6,22">
+            <Grid Margin="18,18,18,108">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE765;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="键盘按键" Margin="8,0,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
+                        <TextBlock x:Name="OverviewKeyboardCount" Text="—" FontFamily="{DynamicResource MetricFontFamily}"
+                                   FontSize="58" FontWeight="Light" />
+                    </Viewbox>
+                    <TextBlock x:Name="OverviewKeyboardSummary" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,24,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE962;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource MouseAccentBrush}" />
+                        <TextBlock Text="鼠标点击" Margin="8,0,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
+                        <TextBlock x:Name="OverviewMouseCount" Text="—" FontFamily="{DynamicResource MetricFontFamily}"
+                                   FontSize="58" FontWeight="Light" />
+                    </Viewbox>
+                    <TextBlock x:Name="OverviewMouseSummary" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="累计按键时长" ToolTip="所有键盘按键按住时间的总和，同时按住的按键分别计时。" Margin="8,0,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
+                        <TextBlock x:Name="HoldTime" FontSize="58" FontFamily="{DynamicResource MetricFontFamily}"
+                                   FontWeight="Light" Text="—" />
+                    </Viewbox>
+                    <TextBlock x:Name="HoldUnit" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2.25*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" MinWidth="270" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="2,0,2,14">
+                            <TextBlock Text="键盘热力图" FontSize="17" FontWeight="Medium" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="低" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,6,0" />
+                                <Border Width="18" Height="10" Margin="2,0" CornerRadius="2" Background="{DynamicResource HeatmapLevel0Brush}" />
+                                <Border Width="18" Height="10" Margin="2,0" CornerRadius="2" Background="{DynamicResource HeatmapLevel1Brush}" />
+                                <Border Width="18" Height="10" Margin="2,0" CornerRadius="2" Background="{DynamicResource HeatmapLevel2Brush}" />
+                                <Border Width="18" Height="10" Margin="2,0" CornerRadius="2" Background="{DynamicResource HeatmapLevel3Brush}" />
+                                <Border Width="18" Height="10" Margin="2,0" CornerRadius="2" Background="{DynamicResource HeatmapLevel4Brush}" />
+                                <Border Width="18" Height="10" Margin="2,0" CornerRadius="2" Background="{DynamicResource HeatmapLevel5Brush}" />
+                                <TextBlock Text="高" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Viewbox MaxHeight="285" Grid.Row="1" StretchDirection="DownOnly">
+                            <ItemsControl x:Name="OverviewHeatmap" Tag="Labels" Style="{StaticResource PhysicalKeyboard}"
+                                          ItemTemplate="{StaticResource KeyboardKeyTemplate}" />
+                        </Viewbox>
+                        <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                            <DockPanel>
+                                <TextBlock VerticalAlignment="Center" Text="键鼠按键占比" FontWeight="SemiBold" FontSize="14" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Ellipse Fill="{DynamicResource AccentBrush}" Width="9" Height="9" />
+                                    <TextBlock x:Name="KeyboardShareLabel" Margin="6,0,14,0" Text="键盘" />
+                                    <Ellipse Fill="{DynamicResource MouseAccentBrush}" Width="9" Height="9" />
+                                    <TextBlock x:Name="MouseShareLabel" Margin="7,0,0,0" Text="鼠标" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Margin="0,10,0,0" Height="7" Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition x:Name="KeyboardShareColumn" Width="0" />
+                                        <ColumnDefinition x:Name="MouseShareColumn" Width="0" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="KeyboardShare" Background="{DynamicResource AccentBrush}" CornerRadius="6,0,0,6" />
+                                    <Border x:Name="MouseShare" Grid.Column="1" Background="{DynamicResource MouseAccentBrush}" CornerRadius="0,6,6,0" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="常用按键" FontSize="17" FontWeight="Medium" />
+                            <ItemsControl x:Name="KeyboardRanking" Margin="0,8,0,0" Tag="{DynamicResource AccentBrush}"
+                                          ItemTemplate="{StaticResource RankRow}" />
+                            <TextBlock x:Name="KeyboardEmpty" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,16,0,0">
+                            <TextBlock Text="鼠标按键" FontSize="17" FontWeight="Medium" />
+                            <ItemsControl x:Name="MouseRanking" Margin="0,8,0,0" Tag="{DynamicResource MouseAccentBrush}"
+                                          ItemTemplate="{StaticResource RankRow}" />
+                            <TextBlock x:Name="MouseEmpty" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

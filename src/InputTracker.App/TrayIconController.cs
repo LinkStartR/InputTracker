@@ -33,13 +33,13 @@ public sealed class TrayIconController : IDisposable
             null,
             (_, _) => RequestShowWindow());
         _pauseItem = new System.Windows.Forms.ToolStripMenuItem(
-            "暂停",
+            "暂停记录",
             null,
-            async (_, _) => await ExecuteControlAsync("暂停采集", _collection.PauseAsync));
+            async (_, _) => await ExecuteControlAsync("暂停记录", _collection.PauseAsync));
         _resumeItem = new System.Windows.Forms.ToolStripMenuItem(
-            "恢复",
+            "继续记录",
             null,
-            async (_, _) => await ExecuteControlAsync("恢复采集", _collection.ResumeAsync));
+            async (_, _) => await ExecuteControlAsync("继续记录", _collection.ResumeAsync));
 
         _contextMenu = new System.Windows.Forms.ContextMenuStrip();
         _contextMenu.Items.Add(_openItem);

@@ -13,7 +13,7 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="0"
-                            GlassFrameThickness="0" CornerRadius="10"
+                            GlassFrameThickness="0" CornerRadius="12"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
@@ -64,7 +64,7 @@
         </Style>
     </Window.Resources>
 
-    <Border CornerRadius="10" BorderThickness="1"
+    <Border CornerRadius="12" BorderThickness="1"
             BorderBrush="{DynamicResource BorderBrush}"
             Background="{DynamicResource WindowBackgroundBrush}">
         <Grid>
@@ -91,8 +91,8 @@
                           Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.4" />
                 </Button>
             </Grid>
-            <StackPanel Grid.Row="1" Margin="30,20,30,26">
-                <TextBlock x:Name="DialogTitleText" FontSize="22" FontWeight="SemiBold"
+            <StackPanel Grid.Row="1" Margin="32,22,32,30">
+                <TextBlock x:Name="DialogTitleText" FontSize="24" FontWeight="SemiBold"
                            Foreground="{DynamicResource PrimaryTextBrush}"
                            TextWrapping="Wrap" />
                 <TextBlock x:Name="DialogMessageText" Margin="0,12,0,0" FontSize="14"

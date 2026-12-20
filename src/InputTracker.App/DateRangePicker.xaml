@@ -6,7 +6,7 @@
              Foreground="{DynamicResource PrimaryTextBrush}">
     <UserControl.Resources>
         <DropShadowEffect x:Key="PickerShadow" BlurRadius="28" ShadowDepth="8"
-                          Direction="270" Color="#FF0B1020" Opacity="0.2" />
+                          Direction="270" Color="#FF0B1020" Opacity="0.14" />
 
         <Style x:Key="PickerButtonStyle" TargetType="Button">
             <Setter Property="MinWidth" Value="0" />
@@ -28,7 +28,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="9">
+                                CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>

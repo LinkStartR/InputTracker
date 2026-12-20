@@ -1,0 +1,70 @@
+<UserControl x:Class="InputTracker.PrivacyPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:InputTracker"
+            Foreground="{DynamicResource PrimaryTextBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="2,2,6,16">
+            <Border Margin="0" Style="{StaticResource CardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="48" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="48" Height="48" VerticalAlignment="Top"
+                            Background="{DynamicResource AccentSoftBrush}" CornerRadius="14">
+                        <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="记录状态" />
+                        <TextBlock x:Name="PrivacyExplanation"
+                                   Margin="0,8,0,0"
+                                   FontSize="14"
+                                   LineHeight="22"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CompactCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="键盘" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,6,0,0"
+                                   Text="按设备和日期统计各键次数、按住时长。"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource CompactCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="鼠标" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,6,0,0"
+                                   Text="按设备统计各键次数。"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="4" Style="{StaticResource CompactCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="手柄" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="13"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="单独授权并校准后，按设备统计实体键次数。" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

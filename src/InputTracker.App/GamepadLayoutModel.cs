@@ -72,10 +72,10 @@ internal static class GamepadLayoutModel
 
     private static readonly PositionSpec[] XboxPositions =
     [
-        new(GamepadPhysicalPosition.LeftTrigger, "扳机键", "LT", 158, 26),
-        new(GamepadPhysicalPosition.RightTrigger, "扳机键", "RT", 485, 26),
-        new(GamepadPhysicalPosition.LeftShoulder, "肩键", "LB", 158, 52),
-        new(GamepadPhysicalPosition.RightShoulder, "肩键", "RB", 485, 52),
+        new(GamepadPhysicalPosition.LeftTrigger, "扳机键", "LT", 158, 20),
+        new(GamepadPhysicalPosition.RightTrigger, "扳机键", "RT", 485, 20),
+        new(GamepadPhysicalPosition.LeftShoulder, "肩键", "LB", 158, 46),
+        new(GamepadPhysicalPosition.RightShoulder, "肩键", "RB", 485, 46),
         new(GamepadPhysicalPosition.View, "系统键", "View", 283, 148),
         new(GamepadPhysicalPosition.Menu, "系统键", "Menu", 363, 148),
         new(GamepadPhysicalPosition.LeftStickPress, "摇杆按下", "L3", 167, 141),

@@ -28,7 +28,7 @@ public sealed class DashboardViewModelTests
         Assert.Equal((StoragePeriodKind.Week, mouse), source.MouseButtonsRequest);
         Assert.Equal(
             "左键 2 次 · 右键 1 次 · 中键 0 次 · 侧键一 4 次 · 侧键二 1 次",
-            MainWindow.FormatMouseSummary(model.MouseButtons));
+            OverviewPresentation.FormatMouseSummary(model.MouseButtons));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class DashboardViewModelTests
     [Fact]
     public void MouseSummaryContainsOnlyButtonCounts()
     {
-        string summary = MainWindow.FormatMouseSummary(new MouseButtonCounts(1, 2, 3, 4, 5));
+        string summary = OverviewPresentation.FormatMouseSummary(new MouseButtonCounts(1, 2, 3, 4, 5));
 
         Assert.Equal("左键 1 次 · 右键 2 次 · 中键 3 次 · 侧键一 4 次 · 侧键二 5 次", summary);
         Assert.DoesNotContain("移动", summary, StringComparison.Ordinal);
@@ -153,7 +153,7 @@ public sealed class DashboardViewModelTests
             1,
             2);
 
-        string label = MainWindow.FormatDeviceDisplayName(device);
+        string label = DeviceChoice.FormatDeviceDisplayName(device);
 
         Assert.Equal("Desk mouse", label);
     }
@@ -173,8 +173,8 @@ public sealed class DashboardViewModelTests
             Kind = StorageDeviceKind.Mouse
         };
 
-        string keyboardLabel = MainWindow.FormatDeviceDisplayName(keyboard, 2);
-        string mouseLabel = MainWindow.FormatDeviceDisplayName(mouse, 3);
+        string keyboardLabel = DeviceChoice.FormatDeviceDisplayName(keyboard, 2);
+        string mouseLabel = DeviceChoice.FormatDeviceDisplayName(mouse, 3);
 
         Assert.Equal("键盘2", keyboardLabel);
         Assert.Equal("鼠标3", mouseLabel);

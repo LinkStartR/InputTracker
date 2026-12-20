@@ -1,0 +1,15 @@
+Use case: ui-mockup. Create a NEW high-fidelity Windows WPF desktop app design board; input image is ONLY style reference, NOT edit target. Match the refined, clear Chinese UI in reference, but correct all content below. Two complete app windows side by side, light on left and dark on right, same content/layout/state. Each window aspect 1280:800; show all edges, no clipping. Overall canvas about 3200 x 1100 (gamepad may add a compact bottom state strip). Off-white outside canvas, no perspective, flat crisp professional screenshot design. Fine 1px borders, 12px card radii, no shadows, no glass, no gradients. Typography Segoe UI / Microsoft YaHei, Chinese readable, body14, page title24 semibold, helper13. Header56: InputTracker icon and name left; right “退出”, dash, maximize square, close X. Left sidebar190 below title, “浏览” label, seven items exact: “总览”, “键盘热力图”, “鼠标按键”, “手柄统计”, “数据工具”, “设置”, “隐私”, simple consistent outline icons. Selected item soft teal background. Main content to right with global collection bar: small green dot, “正在记录”, “键盘和鼠标统计保存在本机”, teal “暂停采集” button. No duplicate resume button in collecting state. No date range, no calendar, no refresh button on these pages. Palette LIGHT background#F4F8F7 card#FFFFFF main text#18332F muted#667D77 accent#087F75 soft#E4F4EF border#DCE8E3; DARK background#101C1A card#182824 main#EAF4EF muted#ADC2B8 accent#5BD0B5 soft#203D34. Restrained and polished, generous empty space. Bottom right within each window “示例数据”. Avoid anything not in explicit spec, especially no charts, trends, accounts, cloud sync, notifications, languages, updates, or fabricated features. 
+Board top labels exact “07 隐私与控制 · 浅色” and “07 隐私与控制 · 深色”. Sidebar select 隐私. Page title exact “隐私与控制”, subtitle “你可以随时查看状态、暂停记录或退出程序。”
+Only THREE cards with generous breathing room, clear Chinese prose:
+Large wide top disclosure card, modest outline shield in soft teal square left, title “现在会记录什么”. Show dynamic collecting state exact:
+“顶部显示‘记录中’时，InputTracker 正在统计：”
+“键盘按设备和日期统计各按键的次数与按住时长；鼠标按设备统计各按键的次数。”
+Then the user-required truthful scope note in muted text:
+“统计保存在本机，不保存输入文字、窗口信息或鼠标移动轨迹。”
+“手柄检测和统计需单独授权；只统计已校准按键的次数，不记录摇杆移动或扳机行程。”
+Do NOT claim all gamepads are uncollected or off; avoid absolute “完全不采集手柄”. No promise “只记录次数” because keyboard also records hold duration.
+Below two equal-width explanation cards:
+“键盘” with keyboard outline icon and text exact “按设备和日期统计各按键的次数与按住时长。”
+“鼠标” with mouse outline icon and text exact “按设备统计各按键的次数。”
+No third gamepad settings card; handgame scope belongs in disclosure paragraph. No toggle, no authorization button on privacy page, no reset permissions button, no new controls. Pause and exit remain only in shared global bar/header. Do not draw graph, control sliders, data flow maps, unimplemented audit logs, privacy score, permission switch, export buttons.
+Add a small outside-window footer “900×560：说明卡转单列；文字自然换行；采集状态与暂停入口保持可见。”

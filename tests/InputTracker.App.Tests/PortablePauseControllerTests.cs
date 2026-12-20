@@ -7,6 +7,7 @@ public sealed class PortablePauseControllerTests
     [Theory]
     [InlineData(PortableSystemMessageRouter.WmWtsSessionChange, PortableSystemMessageRouter.WtsSessionLock, (int)PortableSystemEvent.SessionLocked)]
     [InlineData(PortableSystemMessageRouter.WmWtsSessionChange, PortableSystemMessageRouter.WtsSessionUnlock, (int)PortableSystemEvent.SessionUnlocked)]
+    [InlineData(PortableSystemMessageRouter.WmPowerBroadcast, 0x0007, (int)PortableSystemEvent.SystemResumed)]
     [InlineData(PortableSystemMessageRouter.WmPowerBroadcast, PortableSystemMessageRouter.PbtApmSuspend, (int)PortableSystemEvent.SystemSuspending)]
     [InlineData(PortableSystemMessageRouter.WmPowerBroadcast, PortableSystemMessageRouter.PbtApmResumeAutomatic, (int)PortableSystemEvent.SystemResumed)]
     public void NativeMessagesMapToExactPortableEvent(int message, int parameter, int expected) =>
@@ -112,6 +113,47 @@ public sealed class PortablePauseControllerTests
         capture.ReleaseLock.SetResult();
         await nativeMessage.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(PauseReason.SessionLocked, capture.CurrentStatus.PauseReasons);
+    }
+
+    [Theory]
+    [InlineData(PauseReason.SessionLocked)]
+    [InlineData(PauseReason.SystemSuspend)]
+    [InlineData(PauseReason.SessionLocked | PauseReason.SystemSuspend)]
+    public async Task MissedNotificationsCanRecoverOnlyInUnlockedSession(PauseReason reasons)
+    {
+        bool unlocked = false;
+        var capture = new FakeCapture();
+        var pause = new PortablePauseController(capture, () => unlocked);
+        await capture.SetPauseReasonAsync(reasons, true);
+        using var collection = new CollectionController(new DirectoryProbeResult(true, @"C:\portable", null), capture)
+        {
+            SetUserPausedAsync = _ => pause.HandleAsync(PortableSystemEvent.UserResume).AsTask()
+        };
+        Assert.True(collection.Current.CanResume);
+        await pause.HandleAsync(PortableSystemEvent.CheckSession);
+        await collection.ResumeAsync();
+        Assert.Equal(reasons, capture.CurrentStatus.PauseReasons);
+        Assert.Contains("尚未确认解锁", collection.Current.Explanation);
+        unlocked = true;
+        await collection.ResumeAsync();
+        Assert.Equal(InputCaptureState.Running, capture.CurrentStatus.State);
+        Assert.False(pause.NeedsSessionCheck);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SessionRetryRespectsManualPause(bool manual)
+    {
+        var capture = new FakeCapture();
+        var pause = new PortablePauseController(capture, () => true);
+        if (manual) await pause.HandleAsync(PortableSystemEvent.UserPause);
+        await pause.HandleAsync(PortableSystemEvent.SessionLocked);
+        await pause.HandleAsync(PortableSystemEvent.SystemSuspending);
+        Assert.True(pause.NeedsSessionCheck);
+        await pause.HandleAsync(PortableSystemEvent.CheckSession);
+        Assert.Equal(manual ? PauseReason.User : PauseReason.None, capture.CurrentStatus.PauseReasons);
+        Assert.False(pause.NeedsSessionCheck);
     }
 
     private sealed class FakeCapture : IInputCaptureControl

@@ -1,0 +1,60 @@
+<UserControl x:Class="InputTracker.SettingsPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:InputTracker"
+            Foreground="{DynamicResource PrimaryTextBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="2,2,6,16">
+            <Border Margin="0" Style="{StaticResource CardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="界面主题" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock x:Name="ThemeStatusText" Margin="0,5,0,0"
+                                   Text="正在使用浅色外观"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Button x:Name="LightThemeButton" Style="{StaticResource SoftButtonStyle}" Click="LightThemeButton_Click" Content="浅色" />
+                        <Button x:Name="DarkThemeButton" Style="{StaticResource QuietButtonStyle}" Click="DarkThemeButton_Click" Content="深色" />
+                        <Button x:Name="SystemThemeButton" Style="{StaticResource QuietButtonStyle}" Click="SystemThemeButton_Click" Content="跟随系统" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+            <Border Margin="0,16,0,0" Style="{StaticResource CardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="随 Windows 启动" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock x:Name="StartupStatusText" Margin="0,5,24,0"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Button x:Name="EnableStartupButton" Style="{StaticResource PrimaryButtonStyle}" Click="EnableStartupButton_Click" Content="启用开机启动" />
+                        <Button x:Name="DisableStartupButton" Click="DisableStartupButton_Click" Content="关闭开机启动" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+            <Border Margin="0,14,0,0" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <TextBlock FontSize="17" FontWeight="SemiBold" Text="数据位置" />
+                    <TextBlock x:Name="DirectoryText" Margin="0,5,0,0"
+                               FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                               TextWrapping="Wrap" />
+                    <TextBlock Margin="0,5,0,0"
+                               Text="数据保存在程序文件夹内。要保留记录，请先备份。卸载时关闭开机启动并退出应用，再删除整个文件夹。"
+                               FontSize="13"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

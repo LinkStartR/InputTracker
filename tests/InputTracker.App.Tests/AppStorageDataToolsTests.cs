@@ -30,7 +30,7 @@ public sealed class AppStorageDataToolsTests
         InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => controller.CreateBackupAsync());
 
-        Assert.Contains("用户明确点击暂停", error.Message);
+        Assert.Contains("手动暂停记录", error.Message);
         Assert.Empty(capture.Operations);
         Assert.Empty(storage.Operations);
     }
@@ -208,7 +208,7 @@ public sealed class AppStorageDataToolsTests
         Assert.False(controller.TryBeginExplicitExit());
         InvalidOperationException busy = await Assert.ThrowsAsync<InvalidOperationException>(
             () => controller.ExportKeyboardAsync(SamplePeriod()));
-        Assert.Contains("正在执行", busy.Message);
+        Assert.Contains("正在处理其他数据", busy.Message);
         interaction.Dispose();
         Assert.True(controller.TryBeginExplicitExit());
     }

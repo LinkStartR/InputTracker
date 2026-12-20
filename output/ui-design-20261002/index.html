@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InputTracker · 界面设计审阅</title>
+<style>
+:root{color-scheme:light;--bg:#f4f8f7;--card:#fff;--text:#18332f;--muted:#5b7068;--line:#dce8e3;--accent:#087f75;--soft:#e4f4ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 "Segoe UI","Microsoft YaHei",sans-serif}a{color:var(--accent);text-underline-offset:4px}button{font:inherit;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}header,main,footer{max-width:1480px;margin:auto;padding:32px 40px}header{padding-top:48px;padding-bottom:20px}.eyebrow{color:var(--accent);font-size:13px;letter-spacing:2px}h1{font-size:36px;line-height:1.3;letter-spacing:-1px;margin:12px 0}h2{font-size:20px;margin:0}p{margin:8px 0}.lead{max-width:960px;color:var(--muted)}.pill{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:24px;padding:4px 12px;margin:12px 8px 0 0;font-size:13px}.notice{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 22px;margin-top:22px}.notice strong{color:var(--accent)}.notice p{font-size:14px;color:var(--muted)}.tools{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 24px}.filters{display:flex;gap:8px;flex-wrap:wrap}.filters button{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:8px 18px;border-radius:9px}.filters button[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:var(--accent)}.count{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.board{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}.board[hidden]{display:none}.image{display:flex;align-items:center;justify-content:center;background:#edf4f2;min-height:210px}.image img{width:100%;height:auto;display:block}.image:hover img{filter:brightness(.98)}.body{padding:20px 22px}.label{font-size:12px;color:var(--accent);letter-spacing:1px;margin-bottom:5px}.body p{font-size:14px;color:var(--muted);margin:8px 0 14px}.links{display:flex;gap:18px;font-size:13px;flex-wrap:wrap}.details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 22px;margin:28px 0 0}.details summary{font-weight:600;cursor:pointer}.details ul{padding-left:22px;color:var(--muted);font-size:14px}.details li{margin:7px 0}footer{color:var(--muted);font-size:13px;padding-top:0;padding-bottom:40px}.swatches{display:flex;gap:6px;margin:18px 0}.swatches span{width:24px;height:24px;border-radius:7px;border:1px solid #b5c8c0}
+@media(max-width:900px){header,main,footer{padding-left:20px;padding-right:20px}.grid{grid-template-columns:1fr}h1{font-size:28px}}
+.heatlegend{margin:12px 0 16px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:12px}.heatlegend .row{display:flex;align-items:center;gap:6px;margin:8px 0}.heatlegend .level{display:inline-flex;align-items:center;justify-content:center;width:32px;height:26px;border-radius:5px}.heatlegend .dark{background:#101c1a;padding:6px 8px;border-radius:7px;color:#eaf4ef}.heatlegend small{color:var(--muted)}
+.filters button[aria-pressed=true]{color:#075f57}
+</style>
+<header>
+<div class="eyebrow">INPUTTRACKER / DESIGN REVIEW / 2026.10.02</div>
+<h1>把输入统计，看得更清楚。</h1>
+<p class="lead">清爽青绿，浅色为主，深色使用相同布局。这里收录全部主页面，以及授权、日期、菜单、数据安全、空状态与控件交互的设计示意。</p>
+<div class="swatches" aria-label="青绿视觉配色"><span style="background:#f4f8f7"></span><span style="background:#e4f4ef"></span><span style="background:#087f75"></span><span style="background:#5bd0b5"></span><span style="background:#182824"></span><span style="background:#101c1a"></span></div>
+<span class="pill">7 个主页面</span><span class="pill">浅色 / 深色对照</span><span class="pill">5 张弹窗与状态补充板</span><span class="pill">尚未修改应用代码</span>
+<div class="notice"><strong>设备线稿已按反馈统一</strong><p>02、03 分别作为键盘与鼠标线稿基准，01 总览与 11 状态板中的设备图已同步；鼠标左侧两枚侧键完整可见，深色键盘采用与 02 相同的轮廓样式。04 的 V/M 上移、中央 Xbox 键补齐、LB/RB 标签与肩键轮廓合并，三个状态小图同步。各页面保留上一版入口供比较。</p><p>点击图片或“原尺寸图片”查看完整设计板。数字和路径均为示例。按键名称、提示全文、数量和按钮启用条件以现有产品契约及检查表为准；生成图片中的微小字形不作为业务修改依据。04 主图的 V/M 状态标记仍有生成瑕疵，图片下方提供准确说明。你批准后，再实施并验证真实窗口。</p></div>
+</header>
+<main>
+<div class="tools"><div class="filters" role="group" aria-label="筛选设计板"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="page" aria-pressed="false">主页面</button><button data-filter="dialog" aria-pressed="false">弹窗与菜单</button><button data-filter="state" aria-pressed="false">状态与交互</button></div><span id="count" class="count" aria-live="polite">12 张设计板 · 点击查看原图</span></div>
+<div class="grid" id="boards"></div>
+<details class="details"><summary>完整覆盖范围与实现约定</summary><ul>
+<li>七项导航、全局采集控制、现有统计字段与数据安全流程全部保留。总览不新增设备下拉操作；手柄、设置、隐私不显示日期查看栏。</li>
+<li>键盘保留完整物理布局、数字区与六级色阶；鼠标 X1 在上、X2 在下；手柄使用五级色阶，未校准、不支持和零次分别表示。</li>
+<li>首次同意与手柄确认保持明确双选项，不默认同意。原生删除和恢复确认默认“否”；系统文件选择框与托盘菜单保留系统样式。</li>
+<li>删除前完整备份，确认精确设备、范围和数量。离线恢复明确停止采集、替换数据、恢复前备份及成功或失败后退出。</li>
+<li>最小 900×560 保留可读字号和全局状态；页面自然纵向滚动，完整键盘可局部横向滚动。</li>
+<li>拟补齐下拉、导航、标题栏和日期控件的键盘焦点；开机启动不可设置时禁用相应按钮并显示原因，避免可点击但没有反馈。</li>
+<li>交互检查区分源码检查与现场验证。当前尚未进行真实点击、键盘操作、Windows 生命周期、硬件或多 DPI 验收。</li>
+</ul><p>已按 40 个逻辑交互组核对源码，实际点击测试为 0 项。批准后分别验证鼠标、键盘焦点、取消与退出路径。</p><p><a href="design-notes.md">设计覆盖与状态映射</a>　<a href="interaction-checklist.md">逐项交互检查表</a></p></details>
+</main>
+<footer>请在对话中回复“批准全部”，或按编号说明想调整的部分。批准后再修改界面代码。<br>图片由内置 ImageGen 生成；每张设计板保留了提示词。</footer>
+<script>
+const boards=[
+['01','总览 · 统一线稿','page','01-overview-v2.png','01-overview-v2-prompt.txt','键盘使用 02 的完整布局和双层机身，鼠标使用 03 的侧角造型，左侧两枚侧键清晰可见；统计与静态设备信息保留。'],
+['02','键盘热力图 · 线稿 V2','page','02-keyboard-v2.png','02-keyboard-v2-prompt.txt','完整物理键盘和数字区，以键帽侧边与机身前沿表现高度；保留设备选择、重命名与其他按键。'],
+['03','鼠标按键 · 线稿 V2','page','03-mouse-v2.png','03-mouse-v2-prompt.txt','弧面、滚轮与底壳轮廓表现体积，五键引线对应实际位置，X1 在上、X2 在下；包含未选择设备状态。'],
+['04','手柄统计 · 三键与肩键修正','page','04-gamepad-v7.png','04-gamepad-v7-prompt.txt','V/M 稍上移，补画中央 Xbox 键；LB/RB 文字直接位于长弧形肩键内。两主题主图及三个状态小图同步，统计仍为 16 个物理位置。'],
+['05','数据工具','page','05-data-tools.png','05-data-tools-prompt.txt','导出、完整备份与离线恢复；展开的删除表单强调预览、范围和操作状态。'],
+['06','设置','page','06-settings.png','06-settings-prompt.txt','主题选择、开机启动的启用与关闭、数据目录和保留提醒。'],
+['07','隐私与控制','page','07-privacy.png','07-privacy-prompt.txt','动态采集说明与明确统计边界；键盘、鼠标及独立授权后的手柄说明。'],
+['08','首次同意与手柄确认','dialog','08-consent-gamepad/08-consent-gamepad.png','08-consent-gamepad/prompt.txt','首次同意浅深对照，以及手柄授权、开始校准、保存校准、启用统计四类确认。'],
+['09','日期、菜单与设备控件','dialog','09-date-tray-controls/09-date-tray-controls.png','09-date-tray-controls/prompt.txt','日期预设、起止日期和月历；设备重命名、系统托盘菜单与重复启动提示。'],
+['10','数据安全与运行状态','dialog','10-data-safety-states/10-data-safety-states.png','10-data-safety-states/prompt.txt','原生删除与恢复确认、备份选择框；恢复取消、成功、失败、待恢复日志及全局状态。'],
+['11','空数据与小窗口 · 统一线稿','state','11-state-variants-v3.png','11-state-variants-v3-prompt.txt','五处设备图同步 02/03 基准造型；深色零数据键盘保持深色轮廓，900×560 小窗保留完整键盘局部滚动及页面滚动。'],
+['12','控件交互状态','state','12-interaction-states.png','12-interaction-states-prompt.txt','悬停、按下、焦点、禁用、选中、展开，以及日期、工具提示和键盘操作约定。']
+];
+const labels={page:'主页面 · 浅色 / 深色',dialog:'弹窗与菜单',state:'状态与交互'};
+const previousVersions={'01':'01-overview.png','02':'02-keyboard.png','03':'03-mouse.png','04':'04-gamepad-v2.png','11':'11-state-variants.png'};
+for(const [id,title,category,src,prompt,description] of boards){
+const article=document.createElement('article');article.className='board';article.dataset.category=category;
+const preview=document.createElement('a');preview.className='image';preview.href=src;preview.target='_blank';preview.rel='noopener';preview.setAttribute('aria-label',id+' '+title+'，查看原尺寸图片');
+const img=document.createElement('img');img.src=src;img.alt=id+' '+title+'设计示意图';img.loading='lazy';preview.append(img);
+const body=document.createElement('div');body.className='body';const label=document.createElement('div');label.className='label';label.textContent=id+' / '+labels[category];const heading=document.createElement('h2');heading.textContent=title;const text=document.createElement('p');text.textContent=description;
+const links=document.createElement('div');links.className='links';const targets=[['原尺寸图片',src],['生成提示词',prompt]];if(previousVersions[id])targets.push(['上一版',previousVersions[id]]);for(const [name,url] of targets){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=name;links.append(a)}body.append(label,heading,text,links);article.append(preview,body);document.getElementById('boards').append(article);
+if(id==='02'){const legend=document.createElement('div');legend.className='heatlegend';const title=document.createElement('strong');title.textContent='准确的六级色阶 · 0–5';legend.append(title);for(const [theme,colors,texts] of [['浅色',['#e2e8f0','#dbeafe','#93c5fd','#3b82f6','#1d4ed8','#172554'],['#0f172a','#0f172a','#0f172a','#0f172a','#fff','#fff']],['深色',['#1e293b','#1e3a5f','#1d4ed8','#2563eb','#60a5fa','#bfdbfe'],['#f8fafc','#f8fafc','#fff','#fff','#0f172a','#0f172a']]]){const row=document.createElement('div');row.className='row'+(theme==='深色'?' dark':'');row.append(document.createTextNode(theme+' 低 '));for(let level=0;level<6;level++){const span=document.createElement('span');span.className='level';span.style.background=colors[level];span.style.color=texts[level];span.textContent=level;row.append(span)}row.append(document.createTextNode(' 高'));legend.append(row)}const note=document.createElement('small');note.textContent='位图生成稿的图例未完整呈现六级；实施保留现有完整六级，以上方色阶为准。';legend.append(note);body.insertBefore(legend,links)}
+if(id==='04'){const legend=document.createElement('div');legend.className='heatlegend';const title=document.createElement('strong');title.textContent='准确的手柄状态标记';const main=document.createElement('p');main.textContent='主图示例：V ×、M ×，两键均不支持。底部示例：V/M 空心无 ×，保持尚未校准。中央 Xbox 键是固定外形图案。';const note=document.createElement('small');note.textContent='位图浅色主图漏画两个 ×，深色 M 下的 × 误绘为 M；实现按上述状态及现有契约绘制，不采用这些字符瑕疵。';legend.append(title,main,note);body.insertBefore(legend,links)}
+}
+for(const button of document.querySelectorAll('[data-filter]'))button.addEventListener('click',()=>{const chosen=button.dataset.filter;let shown=0;for(const board of document.querySelectorAll('.board')){board.hidden=chosen!=='all'&&board.dataset.category!==chosen;if(!board.hidden)shown++}for(const item of document.querySelectorAll('[data-filter]'))item.setAttribute('aria-pressed',String(item===button));document.getElementById('count').textContent=shown+' 张设计板 · 点击查看原图'});
+</script>
+</html>

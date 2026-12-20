@@ -51,10 +51,10 @@ public sealed class CollectionController : IDisposable
         {
             Current = new CollectionSnapshot(
                 CollectionMode.ConsentRequired,
-                "等待你的确认 · 未开始记录",
+                "未授权",
                 consentError is null
-                    ? "你还没有允许开始记录。确认前不会接收键盘或鼠标活动；重新启动并确认后才会开始。"
-                    : $"无法读取你的记录许可，当前不会接收键盘或鼠标活动。请检查程序文件夹中的 {PortableSettingsStore.FileName}。{consentError}",
+                    ? "重启应用并授权后即可开始统计。确认前不会接收键盘或鼠标活动。"
+                    : $"无法读取授权设置，当前不会接收键盘或鼠标活动。请检查程序文件夹中的 {PortableSettingsStore.FileName}。{consentError}",
                 CanPause: false,
                 CanResume: false);
         }
@@ -63,7 +63,7 @@ public sealed class CollectionController : IDisposable
             Current = new CollectionSnapshot(
                 CollectionMode.StorageStartFailed,
                 "本地数据无法打开 · 未开始记录",
-                $"本地数据没有成功打开，因此没有开始记录。现有文件不会被自动修复或删除。{storageStartupError}",
+                $"暂时无法打开本地数据，原有文件已保留。{storageStartupError}",
                 CanPause: false,
                 CanResume: false);
         }
@@ -79,6 +79,8 @@ public sealed class CollectionController : IDisposable
     }
 
     public event EventHandler<CollectionSnapshot>? Changed;
+
+    internal Func<bool, Task>? SetUserPausedAsync { get; set; }
 
     public CollectionSnapshot Current { get; private set; }
 
@@ -132,13 +134,14 @@ public sealed class CollectionController : IDisposable
             Set(new CollectionSnapshot(
                 CollectionMode.Paused,
                 "已暂停",
-                "已经暂停。当前没有运行中的记录服务。",
+                "键盘和鼠标统计已暂停。",
                 CanPause: false,
                 CanResume: true));
             return;
         }
 
-        await _capture.SetPauseReasonAsync(PauseReason.User, true);
+        if (SetUserPausedAsync is not null) await SetUserPausedAsync(true);
+        else await _capture.SetPauseReasonAsync(PauseReason.User, true);
     }
 
     public async Task ResumeAsync()
@@ -154,7 +157,16 @@ public sealed class CollectionController : IDisposable
             return;
         }
 
-        await _capture.SetPauseReasonAsync(PauseReason.User, false);
+        if (!Current.CanResume) return;
+        if (SetUserPausedAsync is not null) await SetUserPausedAsync(false);
+        else await new PortablePauseController(_capture).HandleAsync(PortableSystemEvent.UserResume);
+
+        if (!_offlineRestoreActive && Current.CanResume &&
+            _capture.CurrentStatus is { State: InputCaptureState.Paused } status &&
+            (status.PauseReasons & (PauseReason.SessionLocked | PauseReason.SystemSuspend)) != 0)
+        {
+            Set(Current with { Explanation = "尚未确认解锁，稍后重试。" });
+        }
     }
 
     internal void HandleOfflineRestoreStatus(AppOfflineRestoreStatus status)
@@ -166,7 +178,7 @@ public sealed class CollectionController : IDisposable
             AppOfflineRestorePhase.Restoring => new CollectionSnapshot(
                 CollectionMode.Restoring,
                 "正在停止记录 · 准备恢复",
-                $"后台接收还在关闭中，请稍候。{status.Message}",
+                $"正在停止后台记录，请稍候。{status.Message}",
                 CanPause: false,
                 CanResume: false),
             AppOfflineRestorePhase.SucceededAwaitExit => new CollectionSnapshot(
@@ -178,7 +190,7 @@ public sealed class CollectionController : IDisposable
             AppOfflineRestorePhase.RecoveryRequired => new CollectionSnapshot(
                 CollectionMode.RestoreRecoveryRequired,
                 "恢复中断 · 正在退出",
-                $"可能需要下次启动恢复一致状态。{status.Message}",
+                $"下次启动时将检查数据是否完整。{status.Message}",
                 CanPause: false,
                 CanResume: false),
             AppOfflineRestorePhase.FailedAwaitExit when !status.CaptureConfirmedClosed => new CollectionSnapshot(
@@ -225,7 +237,7 @@ public sealed class CollectionController : IDisposable
     private static CollectionSnapshot NotCollecting() => new(
         CollectionMode.NotCollecting,
         "未开始记录",
-        "程序已准备好，当前没有接收键盘或鼠标活动。",
+        "尚未开始统计键盘和鼠标。",
         CanPause: true,
         CanResume: false);
 
@@ -233,22 +245,22 @@ public sealed class CollectionController : IDisposable
     {
         InputCaptureState.Starting => new CollectionSnapshot(
             CollectionMode.Starting,
-            "正在开始记录",
+            "准备中",
             "正在连接键盘和鼠标…",
             CanPause: false,
             CanResume: false),
         InputCaptureState.Running => new CollectionSnapshot(
             CollectionMode.Collecting,
             "记录中",
-            "正在后台记录键盘和鼠标活动，数据只保存在当前程序文件夹里。",
+            "数据仅存于本机程序目录。",
             CanPause: true,
             CanResume: false),
         InputCaptureState.Paused => new CollectionSnapshot(
             CollectionMode.Paused,
             "已暂停",
-            $"已经停止接收新的键盘和鼠标活动，暂停前的数据已保存。原因：{FormatReasons(status.PauseReasons)}。",
+            FormatReasons(status.PauseReasons),
             CanPause: false,
-            CanResume: (status.PauseReasons & PauseReason.User) != 0),
+            CanResume: status.PauseReasons != PauseReason.None),
         InputCaptureState.IntegrityFault => CaptureFault(status),
         InputCaptureState.StartFailed => new CollectionSnapshot(
             CollectionMode.StartFailed,
@@ -291,9 +303,9 @@ public sealed class CollectionController : IDisposable
     private static string FormatReasons(PauseReason reasons)
     {
         var labels = new List<string>(3);
-        if ((reasons & PauseReason.User) != 0) labels.Add("你已暂停");
-        if ((reasons & PauseReason.SessionLocked) != 0) labels.Add("电脑已锁定");
-        if ((reasons & PauseReason.SystemSuspend) != 0) labels.Add("电脑正在休眠");
+        if ((reasons & PauseReason.User) != 0) labels.Add("手动暂停");
+        if ((reasons & PauseReason.SessionLocked) != 0) labels.Add("锁屏暂停");
+        if ((reasons & PauseReason.SystemSuspend) != 0) labels.Add("休眠暂停");
         return labels.Count == 0 ? "未知" : string.Join("、", labels);
     }
 

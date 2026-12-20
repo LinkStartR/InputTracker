@@ -74,15 +74,13 @@ public sealed class CollectionControllerTests
 
         Assert.Equal(CollectionMode.Collecting, controller.Current.Mode);
         Assert.Equal("记录中", controller.Current.Label);
-        Assert.Contains("后台记录键盘和鼠标活动", controller.Current.Explanation);
-        Assert.Contains("当前程序文件夹", controller.Current.Explanation);
+        Assert.Contains("仅存于本机程序目录", controller.Current.Explanation);
 
         await controller.PauseAsync();
         Assert.Equal(PauseReason.User, capture.CurrentStatus.PauseReasons);
         Assert.Equal(CollectionMode.Paused, controller.Current.Mode);
         Assert.Equal("已暂停", controller.Current.Label);
-        Assert.Contains("停止接收新的键盘和鼠标活动", controller.Current.Explanation);
-        Assert.Contains("暂停前的数据已保存", controller.Current.Explanation);
+        Assert.Equal("手动暂停", controller.Current.Explanation);
 
         capture.Publish(InputCaptureState.IntegrityFault, PauseReason.User, "queue overflow");
         Assert.Equal(CollectionMode.IntegrityFault, controller.Current.Mode);
@@ -175,7 +173,7 @@ public sealed class CollectionControllerTests
         Assert.False(controller.Current.CanResume);
         if ((AppOfflineRestorePhase)phaseValue == AppOfflineRestorePhase.Restoring)
         {
-            Assert.Contains("后台接收还在关闭中", controller.Current.Explanation);
+            Assert.Contains("正在停止后台记录", controller.Current.Explanation);
             Assert.DoesNotContain("采集已停止", controller.Current.Label + controller.Current.Explanation);
         }
     }

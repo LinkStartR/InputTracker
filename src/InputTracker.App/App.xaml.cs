@@ -39,7 +39,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             if (!nonInteractive)
             {
                 System.Windows.MessageBox.Show(
-                    "InputTracker 已在运行。请从任务栏托盘打开现有实例。",
+                    "InputTracker 已在运行。请从任务栏的通知区域打开。",
                     "InputTracker",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -171,10 +171,11 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
                         new PortablePauseController(collectionControl!),
                         (operation, error) => window.Dispatcher.BeginInvoke(
                             () => _collection.HandleCaptureControlException(operation, error)));
+                    _collection.SetUserPausedAsync = _systemEvents.SetUserPausedAsync;
                 }
                 catch (Exception error)
                 {
-                    _collection.HandlePreCaptureStartException("注册锁屏采集边界", error);
+                    _collection.HandlePreCaptureStartException("设置锁屏自动暂停", error);
                     return;
                 }
 
@@ -184,7 +185,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             }
             catch (Exception error)
             {
-                _collection.HandleCaptureControlException("启动采集", error);
+                _collection.HandleCaptureControlException("开始记录", error);
             }
         }
     }
@@ -211,6 +212,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
         }
         finally
         {
+            UiThemeController.StopFollowingSystem();
             base.OnExit(e);
         }
     }
