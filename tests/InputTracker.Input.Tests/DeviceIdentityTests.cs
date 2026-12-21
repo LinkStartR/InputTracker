@@ -51,6 +51,33 @@ public sealed class DeviceIdentityTests
         Assert.Null(DeviceIdentityPropertyDecoder.String([]));
     }
 
+    [Theory]
+    [InlineData("  MX Keys Mini ", "MX Keys Mini")]
+    [InlineData("蓝牙游戏手柄 Pro", "蓝牙游戏手柄 Pro")]
+    [InlineData("2.4G Wireless Receiver", "2.4G Wireless Receiver")]
+    [InlineData("HID Keyboard Device", null)]
+    [InlineData("符合 HID 标准的鼠标", null)]
+    [InlineData("USB Composite Device", null)]
+    [InlineData("HID-compliant mouse", null)]
+    [InlineData("C:/private/path", null)]
+    [InlineData("HID\\VID_1234&PID_0001", null)]
+    [InlineData("Bluetooth AA:BB:CC:11:22:33", null)]
+    [InlineData("Mouse 0123456789ab", null)]
+    [InlineData("Mouse\nHidden", null)]
+    [InlineData("Mouse\u202eHidden", null)]
+    [InlineData("  ", null)]
+    [InlineData(null, null)]
+    public void DisplayNameRejectsGenericAndPrivateLabels(string? value, string? expected)
+    {
+        Assert.Equal(expected, DeviceDisplayName.Filter(value));
+    }
+
+    [Fact]
+    public void OversizedDisplayNameFallsBackWithoutTruncation()
+    {
+        Assert.Null(DeviceDisplayName.Filter(new string('a', 129)));
+    }
+
     [Fact]
     public async Task WorkerPublishesPrivateIdentityOncePerArrivalGeneration()
     {
@@ -82,6 +109,7 @@ public sealed class DeviceIdentityTests
 
         Assert.Equal(2, provider.QueryCount);
         Assert.Equal(2, observer.Items.Count);
+        Assert.All(observer.Items, item => Assert.Equal("MX Keys Mini", item.Identity.DetectedName));
         Assert.NotEqual(observer.Items[0].RuntimeId, observer.Items[1].RuntimeId);
         Assert.All(observer.Items, item => Assert.Equal("PRIVATE-SERIAL", item.Identity.SerialNumber));
         Assert.All(
@@ -91,7 +119,7 @@ public sealed class DeviceIdentityTests
                 Assert.Null(item.DeviceChange.Device.InterfacePath);
                 Assert.DoesNotContain(
                     item.DeviceChange.Device.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance),
-                    property => property.Name is "HardwareIds" or "SerialNumber" or "ContainerId");
+                    property => property.Name is "HardwareIds" or "SerialNumber" or "ContainerId" or "DetectedName");
             });
     }
 
@@ -180,7 +208,7 @@ public sealed class DeviceIdentityTests
                     DeviceIdentityEvidence.RawInputInterfacePath |
                     DeviceIdentityEvidence.DevNodeHardwareIds |
                     DeviceIdentityEvidence.ContainerId |
-                    DeviceIdentityEvidence.EnumeratorName));
+                    DeviceIdentityEvidence.EnumeratorName, DetectedName: "MX Keys Mini"));
         }
     }
 }

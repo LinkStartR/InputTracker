@@ -29,7 +29,8 @@ internal sealed record RawDeviceIdentityObservation(
     string? SerialNumber,
     Guid? ContainerId,
     DeviceTransportAssessment Transport,
-    DeviceIdentityEvidence Evidence);
+    DeviceIdentityEvidence Evidence,
+    string? DetectedName = null);
 
 internal interface IRawDeviceIdentityObserver
 {

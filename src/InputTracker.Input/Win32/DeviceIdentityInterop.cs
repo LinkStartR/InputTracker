@@ -29,7 +29,8 @@ internal sealed class WindowsDeviceIdentitySource
                 null,
                 properties.ContainerId,
                 transport,
-                evidence);
+                evidence,
+                DeviceIdentityInterop.ReadDetectedName(set.DeviceInstance, properties.ContainerId));
         }
         finally
         {
@@ -57,6 +58,54 @@ internal static class DeviceIdentityInterop
         new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 24);
     private static readonly DevPropKey ContainerId = new(
         new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
+
+    private static readonly DevPropKey FriendlyName = new(
+        new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
+    private static readonly DevPropKey BusReportedDeviceDesc = new(
+        new Guid("540B947E-8B40-45BC-A8A2-6A0B894CBDA2"), 4);
+    private static readonly DevPropKey DeviceDesc = new(
+        new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 2);
+    private static readonly Guid SystemContainer = new("00000000-0000-0000-FFFF-FFFFFFFFFFFF");
+
+    internal static string? ReadDetectedName(uint deviceInstance, Guid? container)
+    {
+        string? description = null;
+        for (int depth = 0; depth < 5; depth++)
+        {
+            string? name = ReadName(deviceInstance, FriendlyName) ?? ReadName(deviceInstance, BusReportedDeviceDesc);
+            if (name is not null)
+            {
+                return name;
+            }
+
+            description ??= ReadName(deviceInstance, DeviceDesc);
+            // HID collections can sit below a USB composite or Bluetooth service node.
+            // Never climb into the host computer, a different device or an unknown container.
+            if (container is null || container == SystemContainer ||
+                CM_Get_Parent(out uint parent, deviceInstance, 0) != CrSuccess)
+            {
+                break;
+            }
+
+            ReadOnlySpan<byte> parentId = ReadProperty(parent, ContainerId, DevpropTypeGuid, 16).Data;
+            if (parentId.Length != 16 || new Guid(parentId) != container)
+            {
+                break;
+            }
+
+            deviceInstance = parent;
+        }
+
+        return description;
+    }
+
+    private static string? ReadName(uint deviceInstance, DevPropKey key)
+    {
+        ReadOnlySpan<byte> data = ReadProperty(deviceInstance, key, DevpropTypeString, 258).Data;
+        return (data.Length & 1) == 0
+            ? DeviceDisplayName.Filter(DeviceIdentityPropertyDecoder.String(data))
+            : null;
+    }
 
     public static DeviceInfoSet OpenDevice(string interfacePath)
     {
@@ -143,7 +192,7 @@ internal static class DeviceIdentityInterop
             evidence);
     }
 
-    private static PropertyValue ReadProperty(uint deviceInstance, DevPropKey key, uint expectedType)
+    private static PropertyValue ReadProperty(uint deviceInstance, DevPropKey key, uint expectedType, uint maximumSize = int.MaxValue)
     {
         uint size = 0;
         uint keyCopy = key.PropertyId;
@@ -161,7 +210,7 @@ internal static class DeviceIdentityInterop
             return default;
         }
 
-        if (result != CrBufferSmall || size == 0)
+        if (result != CrBufferSmall || size == 0 || size > maximumSize)
         {
             return default;
         }
@@ -265,6 +314,9 @@ internal static class DeviceIdentityInterop
 
     [DllImport("setupapi.dll", SetLastError = true)]
     private static extern bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
+
+    [DllImport("cfgmgr32.dll")]
+    private static extern uint CM_Get_Parent(out uint parent, uint deviceInstance, uint flags);
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     private static extern uint CM_Get_DevNode_PropertyW(
