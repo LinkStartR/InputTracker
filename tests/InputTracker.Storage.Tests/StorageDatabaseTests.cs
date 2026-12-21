@@ -31,7 +31,7 @@ public sealed class StorageDatabaseTests
         {
             connection.Open();
             using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = "PRAGMA user_version = 8;";
+            command.CommandText = $"PRAGMA user_version = {StorageSchema.CurrentVersion + 1};";
             command.ExecuteNonQuery();
         }
 

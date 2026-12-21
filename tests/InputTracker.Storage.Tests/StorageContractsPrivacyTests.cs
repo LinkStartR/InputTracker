@@ -61,6 +61,9 @@ public sealed class StorageContractsPrivacyTests
         string root = FindRepositoryRoot();
         string source = string.Join('\n', new[] { "StorageService.cs", "StorageQuery.cs" }
             .Select(file => File.ReadAllText(Path.Combine(root, "src", "InputTracker.Storage", file))));
+        // Only button hold timers and the two input deltas used for daily wheel totals are allowed.
+        source = System.Text.RegularExpressions.Regex.Replace(
+            source, @"\b(?:_mouseHolds|transition\.(?:Vertical|Horizontal)WheelDelta)\b", "");
         Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
     }
 

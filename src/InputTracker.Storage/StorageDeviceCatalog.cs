@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
 namespace InputTracker.Storage;
 
-internal static class StorageDeviceCatalog
+internal static partial class StorageDeviceCatalog
 {
     public static StorageDeviceResolution Observe(
         StorageDatabase database,
@@ -32,6 +33,7 @@ internal static class StorageDeviceCatalog
         }
 
         NormalizedIdentity identity = Normalize(observation);
+        string? detectedName = NormalizeDetectedName(observation);
         byte[] interfaceFingerprint = Hash(Compose(
             ((int)observation.Kind).ToString(System.Globalization.CultureInfo.InvariantCulture),
             identity.InterfacePath));
@@ -64,7 +66,7 @@ internal static class StorageDeviceCatalog
                 throw new InvalidDataException("A known device interface was observed with conflicting hardware identity.");
             }
 
-            Touch(connection, transaction, interfaceMatch.DeviceId, interfaceFingerprint, observedUtcMicroseconds);
+            Touch(connection, transaction, interfaceMatch.DeviceId, interfaceFingerprint, observedUtcMicroseconds, detectedName);
             if (confidence == StorageDeviceIdentityConfidence.ReconnectableHardware)
             {
                 UpdateIdentityAssessment(connection, transaction, interfaceMatch.DeviceId, confidence, ambiguity);
@@ -126,11 +128,12 @@ internal static class StorageDeviceCatalog
                 confidence,
                 ambiguity,
                 stableHardwareFingerprint ?? hardwareFingerprint,
-                observedUtcMicroseconds);
+                observedUtcMicroseconds,
+                detectedName);
         }
         else
         {
-            TouchDevice(connection, transaction, deviceId, observedUtcMicroseconds);
+            TouchDevice(connection, transaction, deviceId, observedUtcMicroseconds, detectedName);
             if (confidence == StorageDeviceIdentityConfidence.ReconnectableHardware)
             {
                 UpdateIdentityAssessment(connection, transaction, deviceId, confidence, ambiguity);
@@ -157,7 +160,7 @@ internal static class StorageDeviceCatalog
         using SqliteCommand command = database.Connection.CreateCommand();
         command.CommandText = """
             SELECT device_id, kind, identity_confidence, identity_ambiguity, alias,
-                   created_utc_us, COALESCE(last_seen_utc_us, created_utc_us)
+                   created_utc_us, COALESCE(last_seen_utc_us, created_utc_us), detected_name
             FROM devices
             ORDER BY created_utc_us, device_id;
             """;
@@ -201,6 +204,26 @@ internal static class StorageDeviceCatalog
         StorageDeviceInfo result = ReadDevice(database.Connection, transaction, deviceId);
         transaction.Commit();
         return result;
+    }
+
+    [GeneratedRegex(@"[\\/#@\uFFFD\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|VID_|PID_|DEV_|[0-9a-f]{8}-[0-9a-f]{4}-|\b(?:[0-9a-f]{2}[:-]?){5}[0-9a-f]{2}\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UnsafeName();
+
+    private static string? NormalizeDetectedName(StorageDeviceObservation observation)
+    {
+        string? name = observation.DetectedName?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 128 || UnsafeName().IsMatch(name)
+            || Guid.TryParse(name, out _)
+            || name.Equals(observation.InterfacePath, StringComparison.OrdinalIgnoreCase)
+            || observation.HardwareIds.Contains(name, StringComparer.OrdinalIgnoreCase)
+            || (!string.IsNullOrWhiteSpace(observation.SerialNumber)
+                && name.Contains(observation.SerialNumber, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        return name;
     }
 
     private static NormalizedIdentity Normalize(StorageDeviceObservation observation)
@@ -354,20 +377,22 @@ internal static class StorageDeviceCatalog
         StorageDeviceIdentityConfidence confidence,
         StorageDeviceIdentityAmbiguity ambiguity,
         byte[] identityFingerprint,
-        long observedUtcMicroseconds)
+        long observedUtcMicroseconds,
+        string? detectedName)
     {
         using SqliteCommand command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO devices(
                 device_id, kind, identity_confidence, identity_fingerprint, alias,
-                created_utc_us, identity_ambiguity, last_seen_utc_us)
-            VALUES ($device, $kind, $confidence, $identity, NULL, $observed, $ambiguity, $observed);
+                created_utc_us, identity_ambiguity, last_seen_utc_us, detected_name)
+            VALUES ($device, $kind, $confidence, $identity, NULL, $observed, $ambiguity, $observed, $name);
             """;
         command.Parameters.AddWithValue("$device", deviceId.ToString("N"));
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$confidence", (int)confidence);
         command.Parameters.AddWithValue("$identity", identityFingerprint);
+        command.Parameters.AddWithValue("$name", (object?)detectedName ?? DBNull.Value);
         command.Parameters.AddWithValue("$observed", observedUtcMicroseconds);
         command.Parameters.AddWithValue("$ambiguity", (int)ambiguity);
         command.ExecuteNonQuery();
@@ -405,7 +430,8 @@ internal static class StorageDeviceCatalog
         SqliteTransaction transaction,
         Guid deviceId,
         byte[] interfaceFingerprint,
-        long observedUtcMicroseconds)
+        long observedUtcMicroseconds,
+        string? detectedName)
     {
         using (SqliteCommand command = connection.CreateCommand())
         {
@@ -420,23 +446,27 @@ internal static class StorageDeviceCatalog
             command.ExecuteNonQuery();
         }
 
-        TouchDevice(connection, transaction, deviceId, observedUtcMicroseconds);
+        TouchDevice(connection, transaction, deviceId, observedUtcMicroseconds, detectedName);
     }
 
     private static void TouchDevice(
         SqliteConnection connection,
         SqliteTransaction transaction,
         Guid deviceId,
-        long observedUtcMicroseconds)
+        long observedUtcMicroseconds,
+        string? detectedName)
     {
         using SqliteCommand command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
             UPDATE devices
-            SET last_seen_utc_us = MAX(COALESCE(last_seen_utc_us, created_utc_us), $observed)
+            SET last_seen_utc_us = MAX(COALESCE(last_seen_utc_us, created_utc_us), $observed),
+                detected_name = CASE WHEN detected_name IS NULL OR $observed >= COALESCE(last_seen_utc_us, created_utc_us)
+                    THEN COALESCE($name, detected_name) ELSE detected_name END
             WHERE device_id = $device;
             """;
         command.Parameters.AddWithValue("$observed", observedUtcMicroseconds);
+        command.Parameters.AddWithValue("$name", (object?)detectedName ?? DBNull.Value);
         command.Parameters.AddWithValue("$device", deviceId.ToString("N"));
         command.ExecuteNonQuery();
     }
@@ -481,7 +511,7 @@ internal static class StorageDeviceCatalog
         command.Transaction = transaction;
         command.CommandText = """
             SELECT device_id, kind, identity_confidence, identity_ambiguity, alias,
-                   created_utc_us, COALESCE(last_seen_utc_us, created_utc_us)
+                   created_utc_us, COALESCE(last_seen_utc_us, created_utc_us), detected_name
             FROM devices
             WHERE device_id = $device;
             """;
@@ -521,7 +551,8 @@ internal static class StorageDeviceCatalog
             ambiguity,
             reader.IsDBNull(4) ? null : reader.GetString(4),
             reader.GetInt64(5),
-            reader.GetInt64(6));
+            reader.GetInt64(6),
+            reader.IsDBNull(7) ? null : reader.GetString(7));
     }
 
     private static bool NullableFingerprintsEqual(byte[]? left, byte[]? right) =>

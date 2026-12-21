@@ -8,6 +8,44 @@ namespace InputTracker.Storage.Tests;
 public sealed class StorageGamepadTests
 {
     [Fact]
+    public async Task MotionSurvivesMidnightRenameAndDeletionRestoreWithoutCreatingStickClicks()
+    {
+        using var directory = new TemporaryDirectory();
+        StorageLayout layout = StorageLayout.Create(directory.Path);
+        Guid pad = Guid.NewGuid();
+        using (var db = StorageDatabase.Open(layout, new FakeClock()))
+            db.RegisterDevice(pad, (int)StorageDeviceKind.Gamepad, 0, 1);
+        var clock = new ControllableStorageClock();
+        var calibration = StorageServiceTestSupport.Calibration("UTC", new DateTimeOffset(2026, 9, 9, 23, 59, 59, TimeSpan.Zero));
+        var day = new DateOnly(2026, 9, 9);
+        using var service = StorageService.OpenForTests(layout, clock);
+        service.SetGamepadConfiguration(pad, StorageGamepadLayout.Xbox, true,
+            [Digital(StorageGamepadButton.LeftTrigger, 9, 7, [1])]);
+        service.Start(calibration);
+        service.WriteGamepadPress(Press(pad, StorageGamepadButton.LeftTrigger, calibration, 0));
+        service.WriteGamepadPress(new(pad, StorageGamepadButton.LeftTrigger, 2_000_000, calibration.SessionId, -1, 0));
+        service.WriteGamepadPress(new(pad, StorageGamepadButton.LeftThumb, 2_000_000, calibration.SessionId, 3, 0));
+        service.SetDeviceAlias(pad, "手柄甲");
+        service.Stop(2_000_001);
+        var first = service.QueryGamepadButtonsPeriod(StoragePeriodKind.Day, day, "UTC", pad).Aggregates;
+        Assert.Equal(2, first.Count);
+        Assert.All(first, row => { Assert.Equal(1, row.PressCount); Assert.Equal(1_000_000, row.DurationMicroseconds); });
+        Assert.Equal(3, Assert.Single(first, row => row.Button == StorageGamepadButton.LeftThumb).Direction);
+        var next = service.QueryGamepadButtonsPeriod(StoragePeriodKind.Day, day.AddDays(1), "UTC", pad).Aggregates;
+        Assert.Equal(2, next.Count);
+        Assert.All(next, row => { Assert.Equal(0, row.PressCount); Assert.Equal(1_000_000, row.DurationMicroseconds); });
+        var range = StoragePeriodResolver.Resolve(StoragePeriodKind.Day, day, "UTC").UtcRange;
+        var preview = await service.PreviewDeletionAsync(pad, range);
+        var deleted = service.ExecuteDeletion(preview, preview.Token, "backups/motion.itbackup");
+        Assert.Empty(service.QueryGamepadButtonsPeriod(StoragePeriodKind.Day, day, "UTC", pad).Aggregates);
+        service.Dispose();
+        StorageBackup.Restore(layout, Path.GetRelativePath(layout.ProgramDirectory, deleted.PreDeletionBackup.Path));
+        using var restored = StorageService.OpenForTests(layout, clock);
+        Assert.Equal("手柄甲", Assert.Single(restored.ListDevices()).Alias);
+        Assert.Equal(first, restored.QueryGamepadButtonsPeriod(StoragePeriodKind.Day, day, "UTC", pad).Aggregates);
+    }
+
+    [Fact]
     public void ConfigurationRevisionKeepsStatisticsAndHidCalibrationHistoryDistinct()
     {
         using var directory = new TemporaryDirectory();
@@ -109,6 +147,39 @@ public sealed class StorageGamepadTests
     }
 
     [Fact]
+    public void VersionSevenPreservesCalibratedCountsAndAliases()
+    {
+        using var directory = new TemporaryDirectory();
+        StorageLayout layout = StorageLayout.Create(directory.Path);
+        Guid pad = Guid.NewGuid();
+        using (var db = StorageDatabase.Open(layout, new FakeClock()))
+        {
+            db.RegisterDevice(pad, (int)StorageDeviceKind.Gamepad, 0, 1);
+            db.SetDeviceAlias(pad, "蓝色手柄");
+            db.SetGamepadConfiguration(pad, StorageGamepadLayout.Xbox, true,
+                [Digital(StorageGamepadButton.LeftThumb, 9, 9, [1])], 1);
+            using var cmd = db.Connection.CreateCommand();
+            cmd.CommandText = "ALTER TABLE devices DROP COLUMN detected_name; DROP TABLE mouse_activity_daily; DROP TABLE gamepad_daily; DELETE FROM schema_migrations WHERE version >= 8; "
+                + StorageSchema.Version7Sql[StorageSchema.Version7Sql.IndexOf("CREATE TABLE gamepad_daily", StringComparison.Ordinal)..]
+                + "INSERT INTO gamepad_daily VALUES ($id,1,12,'2026-10-05','UTC',27);";
+            cmd.Parameters.AddWithValue("$id", pad.ToString("N"));
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "UPDATE schema_migrations SET checksum = $windows WHERE version = 1;";
+            cmd.Parameters.AddWithValue("$windows", Convert.ToHexString(SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(StorageSchema.Version1Sql.ReplaceLineEndings("\r\n")))));
+            cmd.ExecuteNonQuery();
+        }
+        using var service = StorageService.OpenForTests(layout, new ControllableStorageClock());
+        var row = Assert.Single(service.QueryGamepadButtonsPeriod(StoragePeriodKind.Day,
+            new DateOnly(2026, 10, 5), "UTC", pad).Aggregates);
+        Assert.Equal(-1, row.Direction);
+        Assert.Equal(27, row.PressCount);
+        Assert.Equal(0, row.DurationMicroseconds);
+        Assert.Equal("蓝色手柄", Assert.Single(service.ListDevices()).Alias);
+        Assert.True(service.GetGamepadConfiguration(pad)!.Enabled);
+    }
+
+    [Fact]
     public void VersionSixDatabaseMigratesWithoutChangingItsExistingAggregates()
     {
         using var directory = new TemporaryDirectory();
@@ -123,7 +194,7 @@ public sealed class StorageGamepadTests
         DowngradeGamepadSchemaToVersionSix(layout.DatabasePath);
 
         using StorageDatabase migrated = StorageDatabase.Open(layout, new FakeClock());
-        Assert.Equal(7, migrated.SchemaVersion);
+        Assert.Equal(StorageSchema.CurrentVersion, migrated.SchemaVersion);
         Assert.Equal(4, ReadScalar<long>(migrated.Connection,
             "SELECT press_count FROM keyboard_daily WHERE device_id = '" + keyboard.ToString("N") + "';"));
         Assert.Equal(StorageSchema.Version7Checksum, ReadScalar<string>(migrated.Connection,
@@ -138,7 +209,7 @@ public sealed class StorageGamepadTests
         IReadOnlyDictionary<string, IReadOnlyList<string>> schema = database.ReadSchemaColumns();
 
         Assert.Equal(
-            ["device_id", "configuration_revision", "button", "capture_local_date", "time_zone_id", "press_count"],
+            ["device_id", "configuration_revision", "button", "capture_local_date", "time_zone_id", "press_count", "direction", "duration_us"],
             schema["gamepad_daily"]);
         Assert.Contains("gamepad_hid_bindings", schema.Keys);
         Assert.Contains("gamepad_hid_axis_bindings", schema.Keys);
@@ -189,7 +260,7 @@ public sealed class StorageGamepadTests
         StorageBackup.Restore(live, Path.GetRelativePath(live.ProgramDirectory, legacyPath));
 
         using StorageDatabase restored = StorageDatabase.Open(live, new FakeClock());
-        Assert.Equal(7, restored.SchemaVersion);
+        Assert.Equal(StorageSchema.CurrentVersion, restored.SchemaVersion);
         Assert.Equal(6, ReadScalar<long>(restored.Connection,
             "SELECT press_count FROM keyboard_daily WHERE device_id = '" + keyboard.ToString("N") + "';"));
     }
@@ -220,12 +291,14 @@ public sealed class StorageGamepadTests
         connection.Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
+            ALTER TABLE devices DROP COLUMN detected_name;
+            DROP TABLE mouse_activity_daily;
             DROP TABLE gamepad_daily;
             DROP TABLE gamepad_hid_axis_bindings;
             DROP TABLE gamepad_hid_bindings;
             DROP TABLE gamepad_configuration_current;
             DROP TABLE gamepad_configuration_revisions;
-            DELETE FROM schema_migrations WHERE version = 7;
+            DELETE FROM schema_migrations WHERE version >= 7;
             PRAGMA user_version = 6;
             PRAGMA wal_checkpoint(TRUNCATE);
             """;

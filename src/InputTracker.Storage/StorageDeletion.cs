@@ -74,14 +74,18 @@ internal sealed record StorageKeyboardDeletionRow(
     long HoldDurationMicroseconds);
 
 internal sealed record StorageMouseButtonDeletionRow(
-    StorageMouseButton Button,
+    StorageMouseButton? Button,
     DateOnly CaptureLocalDate,
     string TimeZoneId,
-    long PressCount);
+    long PressCount,
+    StorageMouseMetric? Metric,
+    long Amount);
 
 internal sealed record StorageGamepadButtonDeletionRow(
     int ConfigurationRevision,
     StorageGamepadButton Button,
+    int Direction,
+    long DurationUs,
     DateOnly CaptureLocalDate,
     string TimeZoneId,
     long PressCount);
@@ -160,10 +164,12 @@ internal static class StorageDeletion
     {
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            SELECT button, capture_local_date, time_zone_id, press_count
-            FROM mouse_button_daily
-            WHERE device_id = $device
-            ORDER BY capture_local_date, time_zone_id, button;
+            SELECT button, capture_local_date, time_zone_id, press_count, NULL AS metric, 0 AS amount
+            FROM mouse_button_daily WHERE device_id = $device
+            UNION ALL
+            SELECT NULL, capture_local_date, time_zone_id, 0, metric, amount
+            FROM mouse_activity_daily WHERE device_id = $device
+            ORDER BY capture_local_date, time_zone_id, button, metric;
             """;
         command.Parameters.AddWithValue("$device", deviceId.ToString("N"));
         using SqliteDataReader reader = command.ExecuteReader();
@@ -171,7 +177,7 @@ internal static class StorageDeletion
         bool partial = false;
         while (reader.Read())
         {
-            long rawButton = reader.GetInt64(0);
+            long? rawButton = reader.IsDBNull(0) ? null : reader.GetInt64(0);
             if (rawButton is < (long)StorageMouseButton.Left or > (long)StorageMouseButton.X2)
                 throw new InvalidDataException("Mouse button deletion found an invalid button.");
             DateOnly date = ParseDate(reader.GetString(1));
@@ -182,9 +188,12 @@ internal static class StorageDeletion
                 case DayRangeRelation.Partial: partial = true; continue;
             }
             long pressCount = reader.GetInt64(3);
-            if (pressCount <= 0) throw new InvalidDataException("Mouse button deletion found an invalid count.");
+            long amount = reader.GetInt64(5);
+            if (rawButton.HasValue ? pressCount <= 0 : amount <= 0)
+                throw new InvalidDataException("Mouse deletion found an invalid count.");
             rows.Add(new StorageMouseButtonDeletionRow(
-                (StorageMouseButton)rawButton, date, timeZoneId, pressCount));
+                (StorageMouseButton?)rawButton, date, timeZoneId, pressCount,
+                reader.IsDBNull(4) ? null : (StorageMouseMetric)reader.GetInt32(4), amount));
         }
         return new StorageDeletionImpact(StorageDeviceKind.Mouse, [], rows, [], partial);
     }
@@ -196,9 +205,9 @@ internal static class StorageDeletion
     {
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            SELECT configuration_revision, button, capture_local_date, time_zone_id, press_count
+            SELECT configuration_revision, button, capture_local_date, time_zone_id, press_count, direction, duration_us
             FROM gamepad_daily WHERE device_id = $device
-            ORDER BY configuration_revision, capture_local_date, time_zone_id, button;
+            ORDER BY configuration_revision, capture_local_date, time_zone_id, button, direction;
             """;
         command.Parameters.AddWithValue("$device", deviceId.ToString("N"));
         using SqliteDataReader reader = command.ExecuteReader();
@@ -211,7 +220,7 @@ internal static class StorageDeletion
             DateOnly date = ParseDate(reader.GetString(2));
             string zone = reader.GetString(3);
             long count = reader.GetInt64(4);
-            if (revision <= 0 || rawButton is < 0 or > 15 || count <= 0)
+            if (revision <= 0 || rawButton is < 0 or > 15 || count < 0)
                 throw new InvalidDataException("Gamepad deletion found an invalid aggregate.");
             switch (ClassifyDay(date, zone, range))
             {
@@ -219,7 +228,7 @@ internal static class StorageDeletion
                 case DayRangeRelation.Partial: partial = true; continue;
             }
             rows.Add(new StorageGamepadButtonDeletionRow(
-                checked((int)revision), (StorageGamepadButton)rawButton, date, zone, count));
+                checked((int)revision), (StorageGamepadButton)rawButton, reader.GetInt32(5), reader.GetInt64(6), date, zone, count));
         }
         return new StorageDeletionImpact(StorageDeviceKind.Gamepad, [], [], rows, partial);
     }
@@ -274,6 +283,14 @@ internal static class StorageDeletion
                 command.Parameters.AddWithValue("$date", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                 command.Parameters.AddWithValue("$zone", timeZoneId);
                 deleted = checked(deleted + command.ExecuteNonQuery());
+                if (impact.Kind == StorageDeviceKind.Mouse)
+                {
+                    command.CommandText = """
+                        DELETE FROM mouse_activity_daily
+                        WHERE device_id = $device AND capture_local_date = $date AND time_zone_id = $zone;
+                        """;
+                    deleted = checked(deleted + command.ExecuteNonQuery());
+                }
             }
         }
 
@@ -317,7 +334,8 @@ internal static class StorageDeletion
         }
         foreach (StorageMouseButtonDeletionRow row in impact.MouseButtonRows)
         {
-            text.Append("|M|").Append((int)row.Button)
+            text.Append("|M|").Append((int?)row.Button)
+                .Append('|').Append((int?)row.Metric).Append('|').Append(row.Amount)
                 .Append('|').Append(FormatDate(row.CaptureLocalDate))
                 .Append('|').Append(row.TimeZoneId)
                 .Append('|').Append(row.PressCount);
@@ -325,6 +343,7 @@ internal static class StorageDeletion
         foreach (StorageGamepadButtonDeletionRow row in impact.GamepadRows)
         {
             text.Append("|G|").Append(row.ConfigurationRevision)
+                .Append('|').Append(row.Direction).Append('|').Append(row.DurationUs)
                 .Append('|').Append((int)row.Button)
                 .Append('|').Append(FormatDate(row.CaptureLocalDate))
                 .Append('|').Append(row.TimeZoneId)

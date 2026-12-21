@@ -36,7 +36,8 @@ public sealed record StorageDeviceObservation(
     bool IsBluetooth,
     bool IsRemoteDesktop,
     bool IsVirtual,
-    bool IsIndeterminate = false);
+    bool IsIndeterminate = false,
+    string? DetectedName = null);
 
 public sealed record StorageDeviceInfo(
     Guid DeviceId,
@@ -45,7 +46,8 @@ public sealed record StorageDeviceInfo(
     StorageDeviceIdentityAmbiguity IdentityAmbiguity,
     string? Alias,
     long CreatedUtcMicroseconds,
-    long LastSeenUtcMicroseconds);
+    long LastSeenUtcMicroseconds,
+    string? DetectedName = null);
 
 public sealed record StorageDeviceResolution(
     StorageDeviceInfo Device,
@@ -194,7 +196,21 @@ public sealed record StorageMouseButtonPeriodAggregate(
 public sealed record StorageMouseButtonPeriodResult(
     StorageResolvedPeriod Period,
     IReadOnlyList<StorageMouseButtonPeriodAggregate> Aggregates,
-    IReadOnlyList<string> AvailableCaptureTimeZoneIds);
+    IReadOnlyList<string> AvailableCaptureTimeZoneIds)
+{
+    public IReadOnlyList<StorageMouseActivity> Activity { get; init; } = [];
+}
+
+// The first five values follow Raw Input button order. Hold amounts are microseconds.
+// Wheel amounts are unsigned magnitudes in units of 1/120 of a detent.
+public enum StorageMouseMetric
+{
+    LeftHold, RightHold, MiddleHold, X1Hold, X2Hold,
+    WheelUp, WheelDown, WheelLeft, WheelRight
+}
+
+public readonly record struct StorageMouseActivity(Guid DeviceId, StorageMouseMetric Metric, long Amount);
+internal readonly record struct MouseActivityDelta(DateOnly Date, StorageMouseMetric Metric, long Amount);
 
 public enum StorageGamepadLayout
 {
@@ -249,13 +265,17 @@ public readonly record struct StorageGamepadPress(
     Guid DeviceId,
     StorageGamepadButton Button,
     long MonotonicTimestamp,
-    Guid CalibrationSessionId);
+    Guid CalibrationSessionId,
+    int Direction = -1,
+    long? StartedAt = null);
 
 public sealed record StorageGamepadButtonPeriodAggregate(
     Guid DeviceId,
     int ConfigurationRevision,
     StorageGamepadButton Button,
-    long PressCount);
+    long PressCount,
+    int Direction = -1,
+    long DurationMicroseconds = 0);
 
 public sealed record StorageGamepadButtonPeriodResult(
     StorageResolvedPeriod Period,
@@ -266,7 +286,9 @@ public readonly record struct StorageMouseButtonTransition(
     Guid DeviceId,
     Guid CalibrationSessionId,
     long MonotonicTimestamp,
-    ushort ButtonChanges);
+    ushort ButtonChanges,
+    short VerticalWheelDelta = 0,
+    short HorizontalWheelDelta = 0);
 
 internal enum LegacyMouseSegmentBoundaryReason
 {

@@ -14,6 +14,8 @@ internal static class StorageQuery
                 UNION ALL
                 SELECT MIN(capture_local_date) FROM mouse_button_daily WHERE time_zone_id = $zone
                 UNION ALL
+                SELECT MIN(capture_local_date) FROM mouse_activity_daily WHERE time_zone_id = $zone
+                UNION ALL
                 SELECT MIN(capture_local_date) FROM gamepad_daily WHERE time_zone_id = $zone
             );
             """;
@@ -179,13 +181,13 @@ internal static class StorageQuery
 
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            SELECT g.device_id, g.configuration_revision, g.button, SUM(g.press_count)
+            SELECT g.device_id, g.configuration_revision, g.button, SUM(g.press_count), g.direction, SUM(g.duration_us)
             FROM gamepad_daily g
             WHERE g.time_zone_id = $zone
               AND g.capture_local_date >= $start AND g.capture_local_date < $end
               AND ($device IS NULL OR g.device_id = $device)
-            GROUP BY g.device_id, g.configuration_revision, g.button
-            ORDER BY g.device_id, g.configuration_revision, g.button;
+            GROUP BY g.device_id, g.configuration_revision, g.button, g.direction
+            ORDER BY g.device_id, g.configuration_revision, g.button, g.direction;
             """;
         command.Parameters.AddWithValue("$zone", period.TimeZoneId);
         command.Parameters.AddWithValue("$start", FormatDate(period.LocalStartDate));
@@ -199,10 +201,10 @@ internal static class StorageQuery
             long count = reader.GetInt64(3);
             if (!Guid.TryParseExact(reader.GetString(0), "N", out Guid rowDevice)
                 || rowDevice == Guid.Empty || reader.GetInt64(1) <= 0
-                || rawButton is < 0 or > 15 || count <= 0)
+                || rawButton is < 0 or > 15 || count < 0 || reader.GetInt64(4) is < -1 or > 7)
                 throw new InvalidDataException("A gamepad aggregate is invalid.");
             rows.Add(new StorageGamepadButtonPeriodAggregate(
-                rowDevice, checked((int)reader.GetInt64(1)), (StorageGamepadButton)rawButton, count));
+                rowDevice, checked((int)reader.GetInt64(1)), (StorageGamepadButton)rawButton, count, reader.GetInt32(4), reader.GetInt64(5)));
         }
 
         using SqliteCommand zonesCommand = connection.CreateCommand();
@@ -280,7 +282,23 @@ internal static class StorageQuery
                 presses));
         }
 
-        return new StorageMouseButtonPeriodResult(period, rows, zones);
+        reader.Close();
+        command.CommandText = """
+            SELECT m.device_id, m.metric, SUM(m.amount)
+            FROM mouse_activity_daily m
+            JOIN devices d ON d.device_id = m.device_id
+            WHERE d.kind = $mouse AND m.time_zone_id = $zone
+              AND m.capture_local_date >= $start AND m.capture_local_date < $end
+              AND ($device IS NULL OR m.device_id = $device)
+            GROUP BY m.device_id, m.metric
+            ORDER BY m.device_id, m.metric;
+            """;
+        using var activityReader = command.ExecuteReader();
+        var activity = new List<StorageMouseActivity>();
+        while (activityReader.Read())
+            activity.Add(new(Guid.ParseExact(activityReader.GetString(0), "N"),
+                (StorageMouseMetric)activityReader.GetInt32(1), activityReader.GetInt64(2)));
+        return new StorageMouseButtonPeriodResult(period, rows, zones) { Activity = activity };
     }
 
     private static IReadOnlyList<string> ReadCaptureTimeZones(
@@ -319,7 +337,11 @@ internal static class StorageQuery
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
             SELECT DISTINCT m.time_zone_id
-            FROM mouse_button_daily m
+            FROM (
+                SELECT device_id, time_zone_id FROM mouse_button_daily
+                UNION ALL
+                SELECT device_id, time_zone_id FROM mouse_activity_daily
+            ) m
             JOIN devices d ON d.device_id = m.device_id
             WHERE d.kind = $mouse
               AND ($device IS NULL OR m.device_id = $device)

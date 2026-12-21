@@ -86,13 +86,30 @@ internal static class StorageKeyboardTime
         StorageKeyboardHold hold,
         long endMonotonicTimestamp)
     {
-        if (endMonotonicTimestamp < hold.CursorMonotonicTimestamp)
+        foreach (var (date, duration) in SplitByDay(hold.Calibration, hold.CursorMonotonicTimestamp, endMonotonicTimestamp))
+        {
+            yield return new StorageKeyboardAggregateDelta(
+                hold.Key.DeviceId,
+                hold.Key.MakeCode,
+                hold.Key.IsE0,
+                hold.Key.IsE1,
+                date,
+                hold.Calibration.TimeZoneId,
+                PressCount: 0,
+                HoldDurationMicroseconds: duration);
+        }
+    }
+
+    internal static IEnumerable<(DateOnly Date, long Duration)> SplitByDay(
+        TimeCalibrationSegment calibration, long start, long endMonotonicTimestamp)
+    {
+        if (endMonotonicTimestamp < start)
         {
             throw new InvalidDataException("A keyboard hold moved backwards in monotonic time.");
         }
 
-        long startUtc = hold.Calibration.ToUtcMicroseconds(hold.CursorMonotonicTimestamp);
-        long endUtc = hold.Calibration.ToUtcMicroseconds(endMonotonicTimestamp);
+        long startUtc = calibration.ToUtcMicroseconds(start);
+        long endUtc = calibration.ToUtcMicroseconds(endMonotonicTimestamp);
         if (endUtc < startUtc)
         {
             throw new InvalidDataException("A keyboard hold calibration moved backwards in UTC.");
@@ -103,7 +120,7 @@ internal static class StorageKeyboardTime
             yield break;
         }
 
-        TimeZoneInfo zone = ValidateCalibration(hold.Calibration);
+        TimeZoneInfo zone = ValidateCalibration(calibration);
         DateOnly firstDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(FromUnixMicroseconds(startUtc), zone).DateTime);
         DateOnly lastDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(FromUnixMicroseconds(endUtc - 1), zone).DateTime);
         long allocated = 0;
@@ -123,15 +140,7 @@ internal static class StorageKeyboardTime
             {
                 long duration = checked(intersectionEnd - intersectionStart);
                 allocated = checked(allocated + duration);
-                yield return new StorageKeyboardAggregateDelta(
-                    hold.Key.DeviceId,
-                    hold.Key.MakeCode,
-                    hold.Key.IsE0,
-                    hold.Key.IsE1,
-                    date,
-                    hold.Calibration.TimeZoneId,
-                    PressCount: 0,
-                    HoldDurationMicroseconds: duration);
+                yield return (date, duration);
             }
 
             if (date == lastDate)

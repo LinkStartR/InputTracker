@@ -5,7 +5,44 @@ namespace InputTracker.Storage;
 
 internal static class StorageSchema
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 10;
+
+    public const string Version10Sql = """
+        ALTER TABLE devices ADD COLUMN detected_name TEXT
+            CHECK (length(detected_name) BETWEEN 1 AND 128);
+        PRAGMA user_version = 10;
+        """;
+
+    public static string Version10Checksum { get; } = Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version10Sql.ReplaceLineEndings("\n"))));
+
+    public const string Version9Sql = """
+        CREATE TABLE mouse_activity_daily (
+            device_id TEXT NOT NULL REFERENCES devices(device_id),
+            metric INTEGER NOT NULL CHECK (metric BETWEEN 0 AND 8),
+            capture_local_date TEXT NOT NULL,
+            time_zone_id TEXT NOT NULL,
+            amount INTEGER NOT NULL CHECK (amount > 0),
+            PRIMARY KEY (device_id, metric, capture_local_date, time_zone_id)
+        ) WITHOUT ROWID, STRICT;
+        PRAGMA user_version = 9;
+        """;
+
+    public static string Version9Checksum { get; } = Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version9Sql.ReplaceLineEndings("\n"))));
+
+    // Versions 1–7 were built with both Windows and Unix source line endings.
+    // New migrations always hash LF. Only the identical legacy SQL with CRLF is also valid.
+    internal static bool MatchesLegacyWindowsChecksum(int version, string actual)
+    {
+        string? sql = version switch
+        {
+            1 => Version1Sql, 2 => Version2Sql, 3 => Version3Sql, 4 => Version4Sql,
+            5 => Version5Sql, 6 => Version6Sql, 7 => Version7Sql, _ => null
+        };
+        return sql is not null && actual == Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(sql.ReplaceLineEndings("\r\n"))));
+    }
 
     public const string Version1Sql = """
         CREATE TABLE schema_migrations (
@@ -67,7 +104,7 @@ internal static class StorageSchema
         """;
 
     public static string Version1Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version1Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version1Sql.ReplaceLineEndings("\n"))));
 
     public const string Version2Sql = """
         CREATE TABLE mouse_chunks (
@@ -98,7 +135,7 @@ internal static class StorageSchema
         """;
 
     public static string Version2Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version2Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version2Sql.ReplaceLineEndings("\n"))));
 
     public const string Version3Sql = """
         ALTER TABLE devices ADD COLUMN identity_ambiguity INTEGER NOT NULL DEFAULT 1
@@ -133,7 +170,7 @@ internal static class StorageSchema
         """;
 
     public static string Version3Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version3Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version3Sql.ReplaceLineEndings("\n"))));
 
     public const string Version4Sql = """
         CREATE TABLE mouse_spool_segments (
@@ -170,7 +207,7 @@ internal static class StorageSchema
         """;
 
     public static string Version4Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version4Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version4Sql.ReplaceLineEndings("\n"))));
 
     public const string Version5Sql = """
         ALTER TABLE mouse_spool_segments ADD COLUMN seal_reason INTEGER NOT NULL DEFAULT 8
@@ -180,7 +217,7 @@ internal static class StorageSchema
         """;
 
     public static string Version5Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version5Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version5Sql.ReplaceLineEndings("\n"))));
 
     public const string Version6Sql = """
         CREATE TABLE mouse_button_daily (
@@ -201,7 +238,7 @@ internal static class StorageSchema
         """;
 
     public static string Version6Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version6Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version6Sql.ReplaceLineEndings("\n"))));
 
     public const string Version7Sql = """
         CREATE TABLE gamepad_configuration_revisions (
@@ -267,6 +304,34 @@ internal static class StorageSchema
         PRAGMA user_version = 7;
         """;
 
+    public const string Version8Sql = """
+        ALTER TABLE gamepad_daily RENAME TO gamepad_daily_v7;
+        CREATE TABLE gamepad_daily (
+            device_id TEXT NOT NULL,
+            configuration_revision INTEGER NOT NULL,
+            button INTEGER NOT NULL CHECK (button BETWEEN 0 AND 15),
+            capture_local_date TEXT NOT NULL,
+            time_zone_id TEXT NOT NULL,
+            press_count INTEGER NOT NULL CHECK (press_count >= 0),
+            direction INTEGER NOT NULL DEFAULT -1 CHECK (direction BETWEEN -1 AND 7),
+            duration_us INTEGER NOT NULL DEFAULT 0 CHECK (duration_us >= 0),
+            CHECK (direction = -1 OR button IN (12, 13)),
+            CHECK (duration_us = 0 OR direction >= 0 OR button IN (14, 15)),
+            CHECK (press_count > 0 OR duration_us > 0),
+            PRIMARY KEY (device_id, configuration_revision, button, capture_local_date, time_zone_id, direction),
+            FOREIGN KEY (device_id, configuration_revision)
+                REFERENCES gamepad_configuration_revisions(device_id, revision)
+        ) WITHOUT ROWID, STRICT;
+
+        INSERT INTO gamepad_daily(device_id, configuration_revision, button, capture_local_date, time_zone_id, press_count)
+            SELECT device_id, configuration_revision, button, capture_local_date, time_zone_id, press_count FROM gamepad_daily_v7;
+        DROP TABLE gamepad_daily_v7;
+        PRAGMA user_version = 8;
+        """;
+
+    public static string Version8Checksum { get; } = Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version8Sql.ReplaceLineEndings("\n"))));
+
     public static string Version7Checksum { get; } = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(Version7Sql)));
+        SHA256.HashData(Encoding.UTF8.GetBytes(Version7Sql.ReplaceLineEndings("\n"))));
 }

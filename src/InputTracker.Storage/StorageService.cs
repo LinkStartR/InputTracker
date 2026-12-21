@@ -17,7 +17,7 @@ internal sealed class NoStorageServiceFaultInjector : IStorageServiceFaultInject
 public sealed class StorageService : IDisposable
 {
     private const ushort KnownMouseButtonChanges = 0x03ff;
-    private const ushort MouseButtonDownChanges = 0x0155;
+    private readonly Dictionary<(Guid Device, StorageMouseButton Button), long> _mouseHolds = [];
     internal const int MaxPendingTransitions = 32;
     internal const int MaxPendingRows = 64;
     internal const int MaxBatchWindowMilliseconds = 250;
@@ -739,6 +739,7 @@ public sealed class StorageService : IDisposable
         {
             EnsureRunningAndAccepting();
             TrackTimestamp(monotonicTimestamp, boundary: null);
+            SettleMouseHolds(monotonicTimestamp, close: false);
             CommitScope(
                 monotonicTimestamp,
                 static _ => true,
@@ -770,6 +771,7 @@ public sealed class StorageService : IDisposable
             if (_pauseReasons == StoragePauseReason.None)
             {
                 _acceptingWrites = false;
+                SettleMouseHolds(monotonicTimestamp, close: true);
                 CommitScope(
                     monotonicTimestamp,
                     static _ => true,
@@ -815,6 +817,7 @@ public sealed class StorageService : IDisposable
             }
 
             TrackTimestamp(monotonicTimestamp, StorageLifecycleBoundary.DeviceRemoval);
+            SettleMouseHolds(monotonicTimestamp, close: true, deviceId);
             bool restoreAccepting = _state == StorageServiceState.Running;
             _acceptingWrites = false;
             CommitScope(
@@ -846,6 +849,7 @@ public sealed class StorageService : IDisposable
                 }
 
                 TrackTimestamp(monotonicTimestamp, StorageLifecycleBoundary.CalibrationChange);
+                SettleMouseHolds(monotonicTimestamp, close: true);
                 _acceptingWrites = false;
                 CommitScope(
                     monotonicTimestamp,
@@ -883,6 +887,7 @@ public sealed class StorageService : IDisposable
 
             EnsureBoundaryState();
             TrackTimestamp(monotonicTimestamp, StorageLifecycleBoundary.Stop);
+            SettleMouseHolds(monotonicTimestamp, close: true);
             _acceptingWrites = false;
             CommitScope(
                 monotonicTimestamp,
@@ -911,6 +916,7 @@ public sealed class StorageService : IDisposable
             _acceptingWrites = false;
             _state = StorageServiceState.Disposed;
             _openHolds.Clear();
+            _mouseHolds.Clear();
             _pending.Clear();
             _pendingTransitionsByDevice.Clear();
             _batchStartByDevice.Clear();
@@ -1236,6 +1242,41 @@ public sealed class StorageService : IDisposable
         }
     }
 
+    private static void AddMouseDuration(List<MouseActivityDelta> rows, TimeCalibrationSegment calibration,
+        StorageMouseButton button, long start, long end)
+    {
+        foreach (var part in StorageKeyboardTime.SplitByDay(calibration, start, end))
+            rows.Add(new(part.Date, (StorageMouseMetric)button, part.Duration));
+    }
+
+    private void SettleMouseHolds(long timestamp, bool close, Guid? deviceId = null)
+    {
+        if (_mouseHolds.Count == 0 || _activeCalibration is not TimeCalibrationSegment calibration) return;
+        try
+        {
+            foreach (var group in _mouseHolds.Where(p => deviceId is null || p.Key.Device == deviceId)
+                         .GroupBy(p => p.Key.Device))
+            {
+                List<MouseActivityDelta> rows = [];
+                foreach (var (key, start) in group)
+                    AddMouseDuration(rows, calibration, key.Button, start, timestamp);
+                if (rows.Count != 0)
+                    _ordinals = _database.CommitMouseButtonPresses(group.Key, rows[0].Date,
+                        calibration.TimeZoneId, [], _faultInjector, rows);
+                foreach (var entry in group)
+                {
+                    if (close) _mouseHolds.Remove(entry.Key);
+                    else _mouseHolds[entry.Key] = timestamp;
+                }
+            }
+        }
+        catch (Exception error) when (IsControlledFailure(error))
+        {
+            EnterFault("storage.mouse-duration-failed", "Could not settle mouse button duration.", null);
+            throw;
+        }
+    }
+
     public void WriteMouseButtonTransition(StorageMouseButtonTransition transition)
     {
         lock (_gate)
@@ -1258,28 +1299,36 @@ public sealed class StorageService : IDisposable
                 return;
             }
 
-            ushort downChanges = (ushort)(transition.ButtonChanges & MouseButtonDownChanges);
-            if (downChanges == 0)
-            {
+            if (transition.ButtonChanges == 0 && transition.VerticalWheelDelta == 0 && transition.HorizontalWheelDelta == 0)
                 return;
-            }
-
             TrackTimestamp(transition.MonotonicTimestamp, boundary: null);
             try
             {
                 DateOnly date = StorageKeyboardTime.GetLocalDate(calibration, transition.MonotonicTimestamp);
-                var buttons = new List<StorageMouseButton>(5);
-                if ((downChanges & (1 << 0)) != 0) buttons.Add(StorageMouseButton.Left);
-                if ((downChanges & (1 << 2)) != 0) buttons.Add(StorageMouseButton.Right);
-                if ((downChanges & (1 << 4)) != 0) buttons.Add(StorageMouseButton.Middle);
-                if ((downChanges & (1 << 6)) != 0) buttons.Add(StorageMouseButton.X1);
-                if ((downChanges & (1 << 8)) != 0) buttons.Add(StorageMouseButton.X2);
-                _ordinals = _database.CommitMouseButtonPresses(
-                    transition.DeviceId,
-                    date,
-                    calibration.TimeZoneId,
-                    buttons,
-                    _faultInjector);
+                List<StorageMouseButton> buttons = [];
+                List<MouseActivityDelta> activity = [];
+                for (int i = 0; i < 5; i++)
+                {
+                    int flags = (transition.ButtonChanges >> (i * 2)) & 3;
+                    if (flags == 0) continue;
+                    var key = (transition.DeviceId, (StorageMouseButton)i);
+                    if ((flags & 1) != 0)
+                    {
+                        buttons.Add(key.Item2);
+                        _mouseHolds.TryAdd(key, transition.MonotonicTimestamp);
+                    }
+                    if ((flags & 2) != 0 && _mouseHolds.Remove(key, out long start))
+                        AddMouseDuration(activity, calibration, key.Item2, start, transition.MonotonicTimestamp);
+                }
+                int vertical = transition.VerticalWheelDelta;
+                if (vertical != 0)
+                    activity.Add(new(date, vertical > 0 ? StorageMouseMetric.WheelUp : StorageMouseMetric.WheelDown, Math.Abs(vertical)));
+                int horizontal = transition.HorizontalWheelDelta;
+                if (horizontal != 0)
+                    activity.Add(new(date, horizontal > 0 ? StorageMouseMetric.WheelRight : StorageMouseMetric.WheelLeft, Math.Abs(horizontal)));
+                if (buttons.Count != 0 || activity.Count != 0)
+                    _ordinals = _database.CommitMouseButtonPresses(transition.DeviceId, date,
+                        calibration.TimeZoneId, buttons, _faultInjector, activity);
             }
             catch (Exception error) when (IsControlledFailure(error))
             {
@@ -1310,6 +1359,13 @@ public sealed class StorageService : IDisposable
             TrackTimestamp(press.MonotonicTimestamp, boundary: null);
             try
             {
+                if (press.StartedAt is long start)
+                {
+                    if (start < 0 || start > press.MonotonicTimestamp) throw new InvalidDataException("Invalid movement start.");
+                    _ordinals = _database.CommitGamepadPress(press, StorageKeyboardTime.GetLocalDate(calibration, start),
+                        calibration.TimeZoneId, _faultInjector, StorageKeyboardTime.SplitByDay(calibration, start, press.MonotonicTimestamp));
+                    return;
+                }
                 DateOnly date = StorageKeyboardTime.GetLocalDate(calibration, press.MonotonicTimestamp);
                 _ordinals = _database.CommitGamepadPress(press, date, calibration.TimeZoneId, _faultInjector);
             }

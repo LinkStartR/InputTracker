@@ -132,6 +132,65 @@ public sealed class StorageMouseButtonQueryTests
         Assert.Empty(Directory.GetFiles(layout.ChunkDirectory, "*.mchunk"));
     }
 
+    [Fact]
+    public void IndependentButtonsAndDevicesSplitHoldsAcrossMidnightAndPause()
+    {
+        using var directory = new TemporaryDirectory();
+        var layout = StorageLayout.Create(directory.Path);
+        Guid a = RegisterMouse(layout), b = RegisterMouse(layout);
+        var clock = StorageServiceTestSupport.Calibration("UTC", new DateTimeOffset(2026, 12, 1, 23, 59, 59, TimeSpan.Zero));
+        using var service = StorageService.OpenForTests(layout, new ControllableStorageClock());
+        service.Start(clock);
+        service.WriteMouseButtonTransition(Point(a, clock, 0, LeftDown | X2Down));
+        service.WriteMouseButtonTransition(Point(b, clock, 200_000, RightDown));
+        service.WriteMouseButtonTransition(Point(a, clock, 500_000, 2));
+        service.Checkpoint(800_000);
+        service.RemoveDevice(b, 900_000);
+        service.Pause(StoragePauseReason.User, 1_400_000);
+        service.Resume(StoragePauseReason.User);
+        service.WriteMouseButtonTransition(Point(a, clock, 2_000_000, 1 << 9));
+        service.WriteMouseButtonTransition(Point(a, clock, 2_100_000, MiddleDown));
+        service.Stop(2_400_000);
+        var day = new DateOnly(2026, 12, 1);
+        var first = service.QueryMouseButtonsPeriod(StoragePeriodKind.Day, day, "UTC", a);
+        Assert.Equal(500_000, first.Activity.Single(x => x.Metric == StorageMouseMetric.LeftHold).Amount);
+        Assert.Equal(1_000_000, first.Activity.Single(x => x.Metric == StorageMouseMetric.X2Hold).Amount);
+        var next = service.QueryMouseButtonsPeriod(StoragePeriodKind.Day, day.AddDays(1), "UTC", a);
+        Assert.Equal(400_000, next.Activity.Single(x => x.Metric == StorageMouseMetric.X2Hold).Amount);
+        Assert.Equal(300_000, next.Activity.Single(x => x.Metric == StorageMouseMetric.MiddleHold).Amount);
+        var other = service.QueryMouseButtonsRange(day, day.AddDays(1), "UTC", b);
+        Assert.Equal(700_000, Assert.Single(other.Activity).Amount);
+    }
+
+    [Fact]
+    public async Task WheelOnlyDaySupportsPartialStepsDeletionAndRestore()
+    {
+        using var directory = new TemporaryDirectory();
+        var layout = StorageLayout.Create(directory.Path);
+        Guid mouse = RegisterMouse(layout);
+        var clock = StorageServiceTestSupport.Calibration("UTC", new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
+        var day = new DateOnly(2026, 12, 2);
+        using var service = StorageService.OpenForTests(layout, new ControllableStorageClock());
+        service.Start(clock);
+        service.WriteMouseButtonTransition(new(mouse, clock.SessionId, 1, 0, 30, -120));
+        service.WriteMouseButtonTransition(new(mouse, clock.SessionId, 2, 0, 90, 60));
+        service.WriteMouseButtonTransition(new(mouse, clock.SessionId, 3, 0, short.MinValue));
+        service.Stop(4);
+        Assert.Equal(day, service.FirstRecordedDate("UTC"));
+        var result = service.QueryMouseButtonsPeriod(StoragePeriodKind.Day, day, "UTC", mouse);
+        Assert.Empty(result.Aggregates);
+        Assert.Equal([120L, 32768L, 120L, 60L], result.Activity.Select(x => x.Amount));
+        var preview = await service.PreviewDeletionAsync(mouse, result.Period.UtcRange);
+        Assert.Equal(0, preview.MouseButtonPressCount);
+        Assert.Equal(4, preview.MouseButtonAggregateCount);
+        var deleted = service.ExecuteDeletion(preview, preview.Token, "backups/wheel.itbackup");
+        Assert.Empty(service.QueryMouseButtonsRange(day, day, "UTC").Activity);
+        service.Dispose();
+        StorageBackup.Restore(layout, Path.GetRelativePath(layout.ProgramDirectory, deleted.PreDeletionBackup.Path));
+        using var restored = StorageService.OpenForTests(layout, new ControllableStorageClock());
+        Assert.Equal(result.Activity, restored.QueryMouseButtonsRange(day, day, "UTC").Activity);
+    }
+
     private static Guid RegisterMouse(StorageLayout layout)
     {
         Guid deviceId = Guid.NewGuid();

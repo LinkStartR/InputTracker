@@ -831,7 +831,7 @@ internal static class StorageBackup
     }
 
     private static bool IsSupportedBackupSchema(int version) =>
-        version == 6 || version == StorageSchema.CurrentVersion;
+        version is 6 or 7 or 8 or 9 || version == StorageSchema.CurrentVersion;
 
     private sealed record StorageBackupManifest(
         int FormatVersion,

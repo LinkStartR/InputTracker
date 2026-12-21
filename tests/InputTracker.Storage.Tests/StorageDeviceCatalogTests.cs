@@ -5,6 +5,68 @@ namespace InputTracker.Storage.Tests;
 public sealed class StorageDeviceCatalogTests
 {
     [Fact]
+    public void LastValidDetectedNameSurvivesReconnectionAliasChangesAndReopen()
+    {
+        using var directory = new TemporaryDirectory();
+        StorageLayout layout = StorageLayout.Create(directory.Path);
+        var first = Observation("HID#FIRST", "SECRET") with { DetectedName = "  Desk Pro  " };
+        Guid id;
+        using (StorageDatabase database = StorageDatabase.Open(layout, new FakeClock()))
+        {
+            StorageDeviceInfo device = database.ObserveDevice(first, 1).Device;
+            id = device.DeviceId;
+            Assert.Equal("Desk Pro", device.DetectedName);
+            Assert.Null(device.Alias);
+            database.SetDeviceAlias(id, "Office");
+            var second = first with { InterfacePath = "HID#SECOND", DetectedName = "Desk Pro 2" };
+            StorageDeviceInfo reconnected = database.ObserveDevice(second, 2).Device;
+            Assert.Equal(id, reconnected.DeviceId);
+            Assert.Equal("Office", reconnected.Alias);
+            Assert.Equal("Desk Pro 2", reconnected.DetectedName);
+            Assert.Equal("Desk Pro 3", database.ObserveDevice(second with { DetectedName = "Desk Pro 3" }, 3).Device.DetectedName);
+            foreach (string? invalid in new[] { null, " ", "X\nY", "HID#FIRST", @"USB\ID", "ABC SECRET",
+                "AA:BB:CC:DD:EE:FF", "A\u202EB", "DEV_1234", new string('x', 129) })
+                Assert.Equal("Desk Pro 3", database.ObserveDevice(second with { DetectedName = invalid }, 4).Device.DetectedName);
+            database.SetDeviceAlias(id, null);
+        }
+
+        using StorageDatabase reopened = StorageDatabase.Open(layout, new FakeClock());
+        StorageDeviceInfo offline = Assert.Single(reopened.ListDevices());
+        Assert.Equal(id, offline.DeviceId);
+        Assert.Null(offline.Alias);
+        Assert.Equal("Desk Pro 3", offline.DetectedName);
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(9)]
+    public void LegacyCatalogUpgradePreservesIdentityAndAlias(int version)
+    {
+        using var directory = new TemporaryDirectory();
+        StorageLayout layout = StorageLayout.Create(directory.Path);
+        var observation = Observation("HID#FIRST", "SECRET");
+        Guid id;
+        using (StorageDatabase database = StorageDatabase.Open(layout, new FakeClock()))
+        {
+            id = database.ObserveDevice(observation, 1).Device.DeviceId;
+            database.SetDeviceAlias(id, "Office");
+            using var command = database.Connection.CreateCommand();
+            command.CommandText = "ALTER TABLE devices DROP COLUMN detected_name; "
+                + (version == 8 ? "DROP TABLE mouse_activity_daily; " : "")
+                + $"DELETE FROM schema_migrations WHERE version > {version}; PRAGMA user_version = {version};";
+            command.ExecuteNonQuery();
+        }
+
+        using StorageDatabase reopened = StorageDatabase.Open(layout, new FakeClock());
+        Assert.Equal(StorageSchema.CurrentVersion, reopened.SchemaVersion);
+        Assert.Null(Assert.Single(reopened.ListDevices()).DetectedName);
+        StorageDeviceInfo device = reopened.ObserveDevice(observation with { DetectedName = "Desk Pro" }, 2).Device;
+        Assert.Equal(id, device.DeviceId);
+        Assert.Equal("Office", device.Alias);
+        Assert.Equal("Desk Pro", device.DetectedName);
+    }
+
+    [Fact]
     public void LegacyRegisteredDevicesUseExistingKindEncodingAndUnknownConfidence()
     {
         using var directory = new TemporaryDirectory();

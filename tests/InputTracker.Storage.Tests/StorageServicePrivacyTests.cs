@@ -38,7 +38,7 @@ public sealed class StorageServicePrivacyTests
     }
 
     [Fact]
-    public void MouseButtonTransitionContractContainsNoPositionWheelOrSequenceFields()
+    public void MouseTransitionIncludesWheelWithoutPositionOrSequence()
     {
         Dictionary<string, Type> properties = typeof(StorageMouseButtonTransition)
             .GetProperties(BindingFlags.Instance | BindingFlags.Public)
@@ -48,12 +48,14 @@ public sealed class StorageServicePrivacyTests
             ["DeviceId"] = typeof(Guid),
             ["CalibrationSessionId"] = typeof(Guid),
             ["MonotonicTimestamp"] = typeof(long),
-            ["ButtonChanges"] = typeof(ushort)
+            ["ButtonChanges"] = typeof(ushort),
+            ["VerticalWheelDelta"] = typeof(short),
+            ["HorizontalWheelDelta"] = typeof(short)
         };
 
         Assert.Equal(expected.OrderBy(pair => pair.Key), properties.OrderBy(pair => pair.Key));
         Assert.DoesNotContain(properties.Keys, name => ContainsAny(
-            name, "Sequence", "DeltaX", "DeltaY", "Motion", "Wheel", "Position", "Text", "Character", "Window", "Focus", "Application", "Process", "Interface", "Hardware"));
+            name, "Sequence", "DeltaX", "DeltaY", "Motion", "Position", "Text", "Character", "Window", "Focus", "Application", "Process", "Interface", "Hardware"));
     }
 
     [Fact]
@@ -67,7 +69,7 @@ public sealed class StorageServicePrivacyTests
         foreach (string forbidden in new[]
         {
             "WriteMouseTransition", "StreamMouseAsync", "OpenMousePlaybackSnapshotAsync",
-            "MouseIngestion", "DeltaX", "DeltaY", "VerticalWheelDelta", "HorizontalWheelDelta"
+            "MouseIngestion", "DeltaX", "DeltaY"
         })
         {
             Assert.DoesNotMatch(new Regex($@"\b{Regex.Escape(forbidden)}\b", RegexOptions.CultureInvariant), source);

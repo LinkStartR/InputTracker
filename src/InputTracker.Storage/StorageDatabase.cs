@@ -310,8 +310,13 @@ public sealed class StorageDatabase : IDisposable
         StorageGamepadPress press,
         DateOnly captureLocalDate,
         string timeZoneId,
-        IStorageServiceFaultInjector faultInjector)
+        IStorageServiceFaultInjector faultInjector,
+        IEnumerable<(DateOnly Date, long Duration)>? durations = null)
     {
+        if (press.Direction is < -1 or > 7
+            || (press.Direction >= 0 && press.Button is not (StorageGamepadButton.LeftThumb or StorageGamepadButton.RightThumb))
+            || (durations is not null && press.Direction < 0 && press.Button is not (StorageGamepadButton.LeftTrigger or StorageGamepadButton.RightTrigger)))
+            throw new InvalidDataException("Invalid gamepad movement.");
         if (press.DeviceId == Guid.Empty || !Enum.IsDefined(press.Button)
             || string.IsNullOrWhiteSpace(timeZoneId))
             throw new InvalidDataException("A gamepad press is invalid.");
@@ -338,8 +343,9 @@ public sealed class StorageDatabase : IDisposable
             return ReadStorageServiceOrdinals();
         }
 
-        using (SqliteCommand mapped = _connection.CreateCommand())
+        if (press.Direction < 0)
         {
+            using SqliteCommand mapped = _connection.CreateCommand();
             mapped.Transaction = transaction;
             mapped.CommandText = """
                 SELECT
@@ -358,17 +364,31 @@ public sealed class StorageDatabase : IDisposable
         using SqliteCommand aggregate = _connection.CreateCommand();
         aggregate.Transaction = transaction;
         aggregate.CommandText = """
-            INSERT INTO gamepad_daily(device_id, configuration_revision, button, capture_local_date, time_zone_id, press_count)
-            VALUES ($device, $revision, $button, $date, $zone, 1)
-            ON CONFLICT(device_id, configuration_revision, button, capture_local_date, time_zone_id)
-            DO UPDATE SET press_count = press_count + 1;
+            INSERT INTO gamepad_daily(device_id, configuration_revision, button, capture_local_date, time_zone_id, press_count, direction, duration_us)
+            VALUES ($device, $revision, $button, $date, $zone, $count, $direction, $duration)
+            ON CONFLICT(device_id, configuration_revision, button, capture_local_date, time_zone_id, direction)
+            DO UPDATE SET press_count = press_count + excluded.press_count, duration_us = duration_us + excluded.duration_us;
             """;
         aggregate.Parameters.AddWithValue("$device", press.DeviceId.ToString("N"));
         aggregate.Parameters.AddWithValue("$revision", revision);
         aggregate.Parameters.AddWithValue("$button", (int)press.Button);
-        aggregate.Parameters.AddWithValue("$date", captureLocalDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        aggregate.Parameters.AddWithValue("$direction", press.Direction);
         aggregate.Parameters.AddWithValue("$zone", timeZoneId);
-        aggregate.ExecuteNonQuery();
+        var count = aggregate.Parameters.AddWithValue("$count", 1);
+        var duration = aggregate.Parameters.AddWithValue("$duration", 0L);
+        var date = aggregate.Parameters.AddWithValue("$date", captureLocalDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        // Trigger presses were counted on the down edge. Stick excursions are classified at release.
+        if (durations is null || press.Direction >= 0) aggregate.ExecuteNonQuery();
+        if (durations is not null)
+        {
+            count.Value = 0;
+            foreach (var part in durations)
+            {
+                date.Value = part.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                duration.Value = part.Duration;
+                aggregate.ExecuteNonQuery();
+            }
+        }
         StorageServiceOrdinals current = ReadStorageServiceOrdinals(_connection, transaction);
         var next = new StorageServiceOrdinals(checked(current.CommitOrdinal + 1), current.KeyboardAggregateCommitOrdinal);
         WriteStorageServiceOrdinals(_connection, transaction, next);
@@ -850,13 +870,14 @@ public sealed class StorageDatabase : IDisposable
         DateOnly captureLocalDate,
         string timeZoneId,
         IReadOnlyList<StorageMouseButton> buttons,
-        IStorageServiceFaultInjector faultInjector)
+        IStorageServiceFaultInjector faultInjector,
+        IReadOnlyList<MouseActivityDelta>? activity = null)
     {
         ArgumentNullException.ThrowIfNull(buttons);
         ArgumentNullException.ThrowIfNull(faultInjector);
         if (deviceId == Guid.Empty
             || string.IsNullOrWhiteSpace(timeZoneId)
-            || buttons.Count == 0
+            || (buttons.Count == 0 && activity is not { Count: > 0 })
             || buttons.Distinct().Count() != buttons.Count
             || buttons.Any(button => button is < StorageMouseButton.Left or > StorageMouseButton.X2))
         {
@@ -893,6 +914,30 @@ public sealed class StorageDatabase : IDisposable
                 System.Globalization.CultureInfo.InvariantCulture));
             aggregate.Parameters.AddWithValue("$zone", timeZoneId);
             aggregate.ExecuteNonQuery();
+        }
+
+        if (activity is { Count: > 0 })
+        {
+            using SqliteCommand update = _connection.CreateCommand();
+            update.Transaction = transaction;
+            update.CommandText = """
+                INSERT INTO mouse_activity_daily(device_id, metric, capture_local_date, time_zone_id, amount)
+                VALUES ($device, $metric, $date, $zone, $amount)
+                ON CONFLICT(device_id, metric, capture_local_date, time_zone_id)
+                DO UPDATE SET amount = amount + excluded.amount;
+                """;
+            update.Parameters.AddWithValue("$device", deviceId.ToString("N"));
+            update.Parameters.AddWithValue("$zone", timeZoneId);
+            var metric = update.Parameters.Add("$metric", SqliteType.Integer);
+            var date = update.Parameters.Add("$date", SqliteType.Text);
+            var amount = update.Parameters.Add("$amount", SqliteType.Integer);
+            foreach (var delta in activity)
+            {
+                metric.Value = (int)delta.Metric;
+                date.Value = delta.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                amount.Value = delta.Amount;
+                update.ExecuteNonQuery();
+            }
         }
 
         StorageServiceOrdinals current = ReadStorageServiceOrdinals(_connection, transaction);
@@ -1455,6 +1500,73 @@ public sealed class StorageDatabase : IDisposable
 
         VerifyMigrationChecksum(connection, 7, StorageSchema.Version7Checksum);
         ValidateVersionSevenShape(connection);
+        if (version == 7)
+        {
+            using SqliteTransaction transaction = connection.BeginTransaction();
+            Execute(connection, StorageSchema.Version8Sql, transaction);
+            using SqliteCommand record = connection.CreateCommand();
+            record.Transaction = transaction;
+            record.CommandText = """
+                INSERT INTO schema_migrations(version, name, checksum, applied_utc_us)
+                VALUES (8, 'gamepad-motion-aggregates', $checksum, $applied);
+                """;
+            record.Parameters.AddWithValue("$checksum", StorageSchema.Version8Checksum);
+            record.Parameters.AddWithValue("$applied", ToUnixMicroseconds(clock.GetUtcNow()));
+            record.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        VerifyMigrationChecksum(connection, 8, StorageSchema.Version8Checksum);
+        if (Scalar<long>(connection, """
+            SELECT COUNT(*) FROM pragma_table_info('gamepad_daily')
+            WHERE ((name='direction' AND pk=6) OR (name='duration_us' AND pk=0))
+                AND type='INTEGER' AND "notnull"=1;
+            """) != 2)
+            throw new InvalidDataException("Missing gamepad motion columns.");
+        if (version < 9)
+        {
+            using SqliteTransaction transaction = connection.BeginTransaction();
+            Execute(connection, StorageSchema.Version9Sql, transaction);
+            using SqliteCommand record = connection.CreateCommand();
+            record.Transaction = transaction;
+            record.CommandText = """
+                INSERT INTO schema_migrations(version, name, checksum, applied_utc_us)
+                VALUES (9, 'mouse-hold-and-wheel-aggregates', $checksum, $applied);
+                """;
+            record.Parameters.AddWithValue("$checksum", StorageSchema.Version9Checksum);
+            record.Parameters.AddWithValue("$applied", ToUnixMicroseconds(clock.GetUtcNow()));
+            record.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        VerifyMigrationChecksum(connection, 9, StorageSchema.Version9Checksum);
+        if (Scalar<long>(connection, """
+            SELECT COUNT(*) FROM pragma_table_info('mouse_activity_daily')
+            WHERE (name='device_id' AND pk=1) OR (name='metric' AND pk=2)
+                OR (name='capture_local_date' AND pk=3) OR (name='time_zone_id' AND pk=4)
+                OR (name='amount' AND type='INTEGER' AND "notnull"=1);
+            """) != 5)
+            throw new InvalidDataException("Missing mouse activity columns.");
+
+        if (version < 10)
+        {
+            using SqliteTransaction transaction = connection.BeginTransaction();
+            Execute(connection, StorageSchema.Version10Sql, transaction);
+            using SqliteCommand record = connection.CreateCommand();
+            record.Transaction = transaction;
+            record.CommandText = """
+                INSERT INTO schema_migrations(version, name, checksum, applied_utc_us)
+                VALUES (10, 'device-detected-name', $checksum, $applied);
+                """;
+            record.Parameters.AddWithValue("$checksum", StorageSchema.Version10Checksum);
+            record.Parameters.AddWithValue("$applied", ToUnixMicroseconds(clock.GetUtcNow()));
+            record.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        VerifyMigrationChecksum(connection, 10, StorageSchema.Version10Checksum);
+        if (Scalar<long>(connection, """
+            SELECT COUNT(*) FROM pragma_table_info('devices')
+            WHERE name='detected_name' AND type='TEXT' AND "notnull"=0 AND pk=0;
+            """) != 1)
+            throw new InvalidDataException("Missing detected device name column.");
     }
 
     private static void ValidateVersionFourShape(SqliteConnection connection)
@@ -1614,7 +1726,8 @@ public sealed class StorageDatabase : IDisposable
     private static void VerifyMigrationChecksum(SqliteConnection connection, int version, string expected)
     {
         string actual = Scalar<string>(connection, $"SELECT checksum FROM schema_migrations WHERE version = {version};");
-        if (!string.Equals(actual, expected, StringComparison.Ordinal))
+        if (!string.Equals(actual, expected, StringComparison.Ordinal)
+            && !StorageSchema.MatchesLegacyWindowsChecksum(version, actual))
         {
             throw new InvalidDataException($"Storage schema migration {version} checksum does not match the compiled migration.");
         }
