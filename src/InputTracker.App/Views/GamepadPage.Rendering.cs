@@ -6,6 +6,8 @@ namespace InputTracker;
 
 public partial class GamepadPage
 {
+    internal event Action<long?>? ButtonCountChanged;
+
     private void RefreshGamepadUi()
         => RefreshGamepadUi(automaticCalibrationProgressOnly: false);
 
@@ -190,12 +192,15 @@ public partial class GamepadPage
 
             heatmap = support.Count == 0 ? GamepadLayoutModel.CreateXboxLayout()
                 : GamepadLayoutModel.CreateXboxLayout(counts, support);
-            GamepadTotalText.Text = $"共 {counts.Values.Sum():N0} 次";
+            long total = counts.Values.Sum();
+            GamepadTotalText.Text = $"共 {total:N0} 次";
+            ButtonCountChanged?.Invoke(total);
         }
         catch (Exception)
         {
             RenderMovement([]);
             GamepadTotalText.Text = "读取失败";
+            ButtonCountChanged?.Invoke(null);
             GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
             SetGamepadHighlights([], "请刷新后重试");
             return;

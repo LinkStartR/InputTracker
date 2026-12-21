@@ -1,4 +1,5 @@
 using System.Windows;
+using ComboBox = System.Windows.Controls.ComboBox;
 
 namespace InputTracker;
 
@@ -11,13 +12,38 @@ public partial class OverviewPage : System.Windows.Controls.UserControl
     {
         InitializeComponent();
         OverviewHeatmap.ItemsSource = EmptyHeatmap.PhysicalKeys;
-        OverviewKeyboardSummary.Text = OverviewMouseSummary.Text = "暂无数据";
         KeyboardEmpty.Text = MouseEmpty.Text = "暂无记录";
         SetShare(0, 0);
     }
 
-    internal void Render(long keyboardCount, long holdMicroseconds, KeyboardHeatmapPresentation heatmap, MouseButtonCounts? mouse,
-        string? keyboardName, string? mouseName)
+    internal void ConnectFilters(KeyboardPage keyboard, MousePage mouse, GamepadPage gamepad)
+    {
+        LinkSelector(KeyboardFilter, keyboard.KeyboardDeviceSelector);
+        LinkSelector(MouseFilter, mouse.MouseDeviceSelector);
+        LinkSelector(GamepadFilter, gamepad.GamepadStatsSelector);
+        gamepad.ButtonCountChanged += count => OverviewGamepadCount.Text = count?.ToString("N0") ?? "—";
+    }
+
+    private static void LinkSelector(ComboBox overview, ComboBox detail)
+    {
+        // The detail page owns selection and refresh. Ignore transient clears during a list rebuild.
+        void Sync()
+        {
+            if (detail.SelectedItem is not DeviceChoice choice) return;
+            overview.ItemsSource = detail.ItemsSource;
+            overview.SelectedItem = choice;
+        }
+
+        detail.SelectionChanged += (_, _) => Sync();
+        overview.SelectionChanged += (_, _) =>
+        {
+            if (overview.SelectedItem is DeviceChoice choice && !Equals(detail.SelectedItem, choice))
+                detail.SelectedItem = choice;
+        };
+        Sync();
+    }
+
+    internal void Render(long keyboardCount, long holdMicroseconds, KeyboardHeatmapPresentation heatmap, MouseButtonCounts? mouse)
     {
         OverviewHeatmap.ItemsSource = heatmap.PhysicalKeys;
         OverviewPresentation overview = OverviewPresentation.Create(heatmap, mouse);
@@ -28,8 +54,6 @@ public partial class OverviewPage : System.Windows.Controls.UserControl
             >= 60 => ((seconds / 60).ToString("N1"), "分钟"),
             _ => (seconds.ToString("N1"), "秒")
         };
-        OverviewKeyboardSummary.Text = keyboardName ?? "全部键盘";
-        OverviewMouseSummary.Text = mouseName ?? "全部鼠标";
         OverviewKeyboardCount.Text = keyboardCount.ToString("N0");
         OverviewMouseCount.Text = overview.MouseCount?.ToString("N0") ?? "—";
         KeyboardEmpty.Text = "这段时间没有按键记录";
@@ -45,7 +69,7 @@ public partial class OverviewPage : System.Windows.Controls.UserControl
         HoldTime.Text = "—";
         HoldUnit.Text = string.Empty;
         OverviewKeyboardCount.Text = OverviewMouseCount.Text = "—";
-        OverviewKeyboardSummary.Text = OverviewMouseSummary.Text = "暂时无法加载";
+        OverviewGamepadCount.Text = "—";
         OverviewMouseCount.ToolTip = null;
         KeyboardEmpty.Text = MouseEmpty.Text = "读取失败，请稍后重试";
         SetShare(0, 0);

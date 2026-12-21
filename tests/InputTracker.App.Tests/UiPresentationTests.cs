@@ -500,6 +500,19 @@ public sealed class UiPresentationTests
     }
 
     [Fact]
+    public void OverviewHasCompactDeviceSelectorsAndGamepadCount()
+    {
+        var overview = LoadXaml("Views/OverviewPage.xaml").Root!;
+        foreach (string kind in new[] { "Keyboard", "Mouse", "Gamepad" })
+        {
+            var filter = FindNamedElement(overview, kind + "Filter");
+            Assert.Equal("ComboBox", filter.Name.LocalName);
+            Assert.Equal("{StaticResource OverviewSelector}", (string?)filter.Attribute("Style"));
+            Assert.Equal("TextBlock", FindNamedElement(overview, $"Overview{kind}Count").Name.LocalName);
+        }
+    }
+
+    [Fact]
     public void OverviewAndKeyboardShareKeyGeometryAndReadableLabels()
     {
         var overview = LoadXaml("Views/OverviewPage.xaml").Root!;

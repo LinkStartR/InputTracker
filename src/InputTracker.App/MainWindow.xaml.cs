@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         _mouse = MousePage.Configure(dashboard, RefreshDashboardAsync, SetAliasSaving);
         SetAliasSaving(false);
         GamepadPage.Configure(gamepadCoordinator, capture, storage, settings, ViewRange);
+        OverviewPage.ConnectFilters(KeyboardPage, MousePage, GamepadPage);
         DataToolsPage.Configure(this, directory, dataTools, dashboard);
         SettingsPage.Configure(startup, directory);
         if (dashboard is null)
@@ -314,7 +315,6 @@ public partial class MainWindow : Window
             : seconds >= 60 ? $"{seconds / 60:N1} 分钟" : $"{seconds:N1} 秒";
         KeyboardPage.Render(heatmap, $"{dashboard.TotalPressCount:N0} 次  ·  按住 {held}");
         MousePage.Render(buttons);
-        OverviewPage.Render(dashboard.TotalPressCount, dashboard.TotalHoldDurationMicroseconds,
-            heatmap, buttons, _keyboard.SelectedName, _mouse.SelectedName);
+        OverviewPage.Render(dashboard.TotalPressCount, dashboard.TotalHoldDurationMicroseconds, heatmap, buttons);
     }
 }

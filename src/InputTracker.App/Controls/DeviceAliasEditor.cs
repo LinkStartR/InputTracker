@@ -14,7 +14,6 @@ internal sealed class DeviceAliasEditor(
 
     public bool IsUpdating { get; private set; }
     public Guid? SelectedId => selector.SelectedValue as Guid?;
-    public string? SelectedName => (selector.SelectedItem as DeviceChoice)?.DisplayName;
 
     public void UpdateDevices(DeviceChoice[] choices, Guid? selectedDeviceId)
     {

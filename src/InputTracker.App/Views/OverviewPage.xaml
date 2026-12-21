@@ -3,6 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource PrimaryTextBrush}">
     <UserControl.Resources>
+        <Style x:Key="OverviewSelector" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MaxWidth" Value="178" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="ItemTemplate" Value="{StaticResource StatisticsDevice}" />
+            <Setter Property="TextSearch.TextPath" Value="DisplayName" />
+            <Setter Property="ToolTip" Value="{Binding SelectedItem.DisplayName, RelativeSource={RelativeSource Self}}" />
+        </Style>
         <DataTemplate x:Key="RankRow">
             <Grid Height="25" ToolTip="{Binding Label}">
                 <Grid.ColumnDefinitions>
@@ -31,49 +40,60 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="2,0,6,22">
-            <Grid Margin="18,14,18,26">
+            <Grid Margin="14,12,14,20">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="0.8*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE765;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                    FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Text="键盘敲击" Margin="8,0,0,0" FontWeight="SemiBold" />
                     </StackPanel>
-                    <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
+                    <Viewbox HorizontalAlignment="Left" Height="62" StretchDirection="DownOnly">
                         <TextBlock x:Name="OverviewKeyboardCount" Text="—" FontFamily="{DynamicResource MetricFontFamily}"
-                                   FontSize="58" FontWeight="Light" />
+                                   FontSize="48" FontWeight="Light" />
                     </Viewbox>
-                    <TextBlock x:Name="OverviewKeyboardSummary" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    <ComboBox x:Name="KeyboardFilter" Style="{StaticResource OverviewSelector}" AutomationProperties.Name="总览键盘范围" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,24,0">
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE962;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                    FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource MouseAccentBrush}" />
                         <TextBlock Text="鼠标点击" Margin="8,0,0,0" FontWeight="SemiBold" />
                     </StackPanel>
-                    <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
+                    <Viewbox HorizontalAlignment="Left" Height="62" StretchDirection="DownOnly">
                         <TextBlock x:Name="OverviewMouseCount" Text="—" FontFamily="{DynamicResource MetricFontFamily}"
-                                   FontSize="58" FontWeight="Light" />
+                                   FontSize="48" FontWeight="Light" />
                     </Viewbox>
-                    <TextBlock x:Name="OverviewMouseSummary" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    <ComboBox x:Name="MouseFilter" Style="{StaticResource OverviewSelector}" AutomationProperties.Name="总览鼠标范围" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal" ToolTip="按手柄页口径统计按键次数，不含摇杆方向。">
+                        <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource RecordingBrush}" />
+                        <TextBlock Text="手柄按键" Margin="8,0,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Viewbox HorizontalAlignment="Left" Height="62" StretchDirection="DownOnly">
+                        <TextBlock x:Name="OverviewGamepadCount" Text="—" FontFamily="{DynamicResource MetricFontFamily}"
+                                   FontSize="48" FontWeight="Light" />
+                    </Viewbox>
+                    <ComboBox x:Name="GamepadFilter" Style="{StaticResource OverviewSelector}" AutomationProperties.Name="总览手柄范围" />
+                </StackPanel>
+                <StackPanel Grid.Column="3">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                    FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
-                        <TextBlock Text="按住时长" ToolTip="所有键盘按键按住时间的总和，同时按住的按键分别计时。" Margin="8,0,0,0" FontWeight="SemiBold" />
+                        <TextBlock Text="按住时长" ToolTip="所选键盘按键按住时间的总和，同时按住的按键分别计时。" Margin="8,0,0,0" FontWeight="SemiBold" />
                     </StackPanel>
-                    <Viewbox HorizontalAlignment="Left" MaxHeight="76" StretchDirection="DownOnly">
-                        <TextBlock x:Name="HoldTime" FontSize="58" FontFamily="{DynamicResource MetricFontFamily}"
+                    <Viewbox HorizontalAlignment="Left" Height="62" StretchDirection="DownOnly">
+                        <TextBlock x:Name="HoldTime" FontSize="48" FontFamily="{DynamicResource MetricFontFamily}"
                                    FontWeight="Light" Text="—" />
                     </Viewbox>
-                    <TextBlock x:Name="HoldUnit" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <TextBlock x:Name="HoldUnit" Margin="0,5,0,0" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
                 </StackPanel>
             </Grid>
             <Grid>
