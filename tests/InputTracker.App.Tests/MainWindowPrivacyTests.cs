@@ -59,7 +59,7 @@ public sealed class MainWindowPrivacyTests
         Assert.Contains("_startup.Enable()", code);
         Assert.Contains("_startup.Disable()", code);
 
-        string consent = File.ReadAllText(Path.Combine(repositoryRoot, "src", "InputTracker.App", "ConsentWindow.xaml"));
+        string consent = File.ReadAllText(Path.Combine(repositoryRoot, "src", "InputTracker.App", "Views/Dialogs/ConsentWindow.xaml"));
         Assert.Contains("键盘按设备和日期统计各按键的次数与按住时长", consent);
         Assert.Contains("鼠标按设备统计各按键的次数", consent);
         Assert.Contains("Content=\"同意并开始记录\"", consent);

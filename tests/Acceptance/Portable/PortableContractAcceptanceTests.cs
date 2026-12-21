@@ -7,7 +7,7 @@ public sealed class PortableContractAcceptanceTests
     [Fact]
     public void SettingsStayProgramLocalAndConsentFailsClosed()
     {
-        string source = ReadAppSource("PortableSettings.cs");
+        string source = ReadAppSource("Services/Windows/PortableSettings.cs");
 
         Assert.Contains("programDirectory", source, StringComparison.Ordinal);
         Assert.Contains("CollectionConsentGranted", source, StringComparison.Ordinal);
@@ -18,7 +18,7 @@ public sealed class PortableContractAcceptanceTests
     [Fact]
     public void StartupUsesOnlyExactOwnedShortcut()
     {
-        string source = ReadAppSource("StartupShortcutManager.cs");
+        string source = ReadAppSource("Services/Windows/StartupShortcutManager.cs");
 
         Assert.Contains("InputTracker.lnk", source, StringComparison.Ordinal);
         Assert.Contains("OwnedDescription", source, StringComparison.Ordinal);
@@ -30,9 +30,9 @@ public sealed class PortableContractAcceptanceTests
     [Fact]
     public void LockSuspendAndSessionEndingHaveExplicitControlPaths()
     {
-        string pause = ReadAppSource("PortablePauseController.cs");
-        string bridge = ReadAppSource("PortableSystemEventBridge.cs");
-        string close = ReadAppSource("WindowClosePolicy.cs");
+        string pause = ReadAppSource("Services/Capture/PortablePauseController.cs");
+        string bridge = ReadAppSource("Services/Windows/PortableSystemEventBridge.cs");
+        string close = ReadAppSource("Services/Windows/WindowClosePolicy.cs");
         string application = ReadAppSource("App.xaml.cs");
 
         Assert.Contains("SessionLocked", pause, StringComparison.Ordinal);

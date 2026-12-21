@@ -31,6 +31,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .tools/dotnet-install.ps1 -C
 
 分阶段验收运行 `powershell -ExecutionPolicy Bypass -File scripts/verify.ps1 -Stage Portable`。自动测试不能替代真实键盘、鼠标和 Windows 会话现场验收。
 
+## 本地运行与更新
+
+日常使用固定入口 `artifacts/InputTracker/InputTracker.exe`。开发构建在 `.tools/build/` 下，直接启动开发副本会创建另一套独立数据。请勿将程序运行目录作为可随意清空的缓存。
+
+发布更新前请退出托盘程序，备份整个运行目录，将新版本先发布到空目录，核验后只更新程序文件。保留 `data/`、`backups/` 和 `InputTracker.settings.json`。数据库升级后如需回退，先另存升级后的记录，再配套还原旧程序与旧库。
+
 ## 文档入口
 
-[文档导航](docs/README.md)区分使用说明、现行实现契约、验收材料和历史记录，也说明 `.tools/publish/` 手动测试包的保留与清理规则。`.tools/` 是被 Git 忽略的本地工作目录，不属于源码版本。
+[文档导航](docs/README.md)区分使用说明、现行实现契约、验收材料和历史记录，另见[代码导航](docs/architecture/README.md)和[绿色版说明](docs/user-guide/README.md)。`.tools/` 是被 Git 忽略的本地工作目录，不属于源码版本。

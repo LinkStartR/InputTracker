@@ -19,9 +19,9 @@ public sealed class UiPresentationTests
     [InlineData("MainWindow.xaml.cs", "MousePlaybackTimer_Tick")]
     [InlineData("MainWindow.xaml.cs", "FormatMouseRoute")]
     [InlineData("App.xaml.cs", "MousePlaybackController")]
-    [InlineData("DashboardViewModel.cs", "MousePoints")]
-    [InlineData("DashboardViewModel.cs", "StreamMouseAsync")]
-    [InlineData("AppStorageCoordinator.cs", "StorageMouseTransition")]
+    [InlineData("ViewModels/DashboardViewModel.cs", "MousePoints")]
+    [InlineData("ViewModels/DashboardViewModel.cs", "StreamMouseAsync")]
+    [InlineData("Services/Storage/AppStorageCoordinator.cs", "StorageMouseTransition")]
     public void ProductUiAndRuntimeContainNoTrajectoryFeatureToken(string fileName, string forbidden)
     {
         string path = Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App", fileName);
@@ -29,7 +29,8 @@ public sealed class UiPresentationTests
         if (fileName.StartsWith("MainWindow.", StringComparison.Ordinal))
         {
             string pattern = fileName.EndsWith(".cs", StringComparison.Ordinal) ? "*.cs" : "*.xaml";
-            foreach (string view in Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(path)!, "Views"), pattern))
+            foreach (string view in new[] { "Views", "Controls" }.SelectMany(folder =>
+                Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(path)!, folder), pattern, SearchOption.AllDirectories)))
                 Assert.DoesNotContain(forbidden, File.ReadAllText(view), StringComparison.Ordinal);
         }
     }
@@ -161,7 +162,7 @@ public sealed class UiPresentationTests
     [Fact]
     public void GamepadConfirmationUsesThemeAwareExplicitChoiceAndPreservesDisclosure()
     {
-        XDocument document = LoadXaml("GamepadConfirmationWindow.xaml");
+        XDocument document = LoadXaml("Views/Dialogs/GamepadConfirmationWindow.xaml");
         XElement window = Assert.IsType<XElement>(document.Root);
         string xaml = document.ToString(SaveOptions.DisableFormatting);
         XElement confirm = FindNamedElement(window, "ConfirmButton");
@@ -264,7 +265,7 @@ public sealed class UiPresentationTests
         Assert.Contains("FontFamily=\"{DynamicResource AppTextFontFamily}\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("FontSize=\"14\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("TextOptions.TextFormattingMode=\"Ideal\"", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("FontSize=\"14\"", LoadXaml("ConsentWindow.xaml").ToString(SaveOptions.DisableFormatting), StringComparison.Ordinal);
+        Assert.Contains("FontSize=\"14\"", LoadXaml("Views/Dialogs/ConsentWindow.xaml").ToString(SaveOptions.DisableFormatting), StringComparison.Ordinal);
         Assert.Contains("Property=\"FontSize\" Value=\"14\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("Property=\"FontSize\" Value=\"13\"", windowXaml, StringComparison.Ordinal);
     }
@@ -310,7 +311,7 @@ public sealed class UiPresentationTests
         Assert.Contains("x:Name=\"ViewDateRangePicker\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DeletionDateRangePicker\"", windowXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("<DatePicker", windowXaml, StringComparison.Ordinal);
-        string pickerXaml = LoadXaml("DateRangePicker.xaml").ToString(SaveOptions.DisableFormatting);
+        string pickerXaml = LoadXaml("Controls/DateRangePicker.xaml").ToString(SaveOptions.DisableFormatting);
         Assert.Contains("x:Name=\"PickerPopup\"", pickerXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DayItems\"", pickerXaml, StringComparison.Ordinal);
         Assert.Contains("Content=\"取消\"", pickerXaml, StringComparison.Ordinal);
@@ -445,7 +446,7 @@ public sealed class UiPresentationTests
     public void InteractiveTemplatesExposeAnExplicitTwoPixelKeyboardFocusRing()
     {
         string windowXaml = ReadInterfaceMarkup();
-        string pickerXaml = LoadXaml("DateRangePicker.xaml").ToString(SaveOptions.DisableFormatting);
+        string pickerXaml = LoadXaml("Controls/DateRangePicker.xaml").ToString(SaveOptions.DisableFormatting);
 
         Assert.Contains("TargetName=\"CaptionButtonBackground\" Property=\"BorderThickness\" Value=\"2\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("TargetName=\"NavigationChrome\" Property=\"BorderThickness\" Value=\"2\"", windowXaml, StringComparison.Ordinal);
@@ -460,8 +461,8 @@ public sealed class UiPresentationTests
     {
         XElement window = Assert.IsType<XElement>(LoadXaml("Themes/Navigation.xaml").Root);
         string windowXaml = ReadInterfaceMarkup();
-        string consentXaml = LoadXaml("ConsentWindow.xaml").ToString(SaveOptions.DisableFormatting);
-        string gamepadXaml = LoadXaml("GamepadConfirmationWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string consentXaml = LoadXaml("Views/Dialogs/ConsentWindow.xaml").ToString(SaveOptions.DisableFormatting);
+        string gamepadXaml = LoadXaml("Views/Dialogs/GamepadConfirmationWindow.xaml").ToString(SaveOptions.DisableFormatting);
 
         Assert.Contains("TargetName=\"CaptionButtonBackground\" Property=\"Opacity\" Value=\"0.4\"", windowXaml, StringComparison.Ordinal);
 
@@ -558,6 +559,7 @@ public sealed class UiPresentationTests
     {
         string directory = Path.Combine(FindRepositoryRoot(), "src", "InputTracker.App");
         var files = Directory.EnumerateFiles(Path.Combine(directory, "Views"), "*.xaml")
+            .Concat(Directory.EnumerateFiles(Path.Combine(directory, "Controls"), "*.xaml"))
             .Concat(Directory.EnumerateFiles(Path.Combine(directory, "Themes"), "*.xaml"))
             .Prepend(Path.Combine(directory, "MainWindow.xaml"));
         return string.Join(Environment.NewLine, files.Select(path =>

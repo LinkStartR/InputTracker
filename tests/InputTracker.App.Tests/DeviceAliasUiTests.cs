@@ -13,17 +13,17 @@ public sealed class DeviceAliasUiTests
             Assert.Contains("<local:DeviceAliasPopup", xaml);
             Assert.DoesNotContain("<Popup ", xaml);
         }
-        string markup = File.ReadAllText(Path.Combine(views, "DeviceAliasPopup.xaml"));
+        string markup = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Controls/DeviceAliasPopup.xaml"));
         Assert.Contains("MaxLength=\"128\"", markup);
         Assert.Contains("StaysOpen=\"False\"", markup);
         Assert.Contains("PlacementTarget=\"{Binding ElementName=Anchor}\"", markup);
         Assert.Contains("重置命名", markup);
         Assert.Contains("取消", markup);
         Assert.Contains("保存", markup);
-        string popup = File.ReadAllText(Path.Combine(views, "DeviceAliasPopup.xaml.cs"));
+        string popup = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Controls/DeviceAliasPopup.xaml.cs"));
         Assert.Contains("Key.Escape", popup);
         Assert.Contains("Key.Enter", popup);
-        string editor = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "DeviceAliasEditor.cs"));
+        string editor = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Controls/DeviceAliasEditor.cs"));
         Assert.Contains("SetDeviceAliasAsync", editor);
         Assert.Contains("remove ? null : popup.Alias", editor);
     }
@@ -33,7 +33,7 @@ public sealed class DeviceAliasUiTests
     {
         string root = FindRepositoryRoot();
         string views = Path.Combine(root, "src", "InputTracker.App", "Views");
-        string editor = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "DeviceAliasEditor.cs"));
+        string editor = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "Controls/DeviceAliasEditor.cs"));
         Assert.Contains("if (!popup.IsOpen) popup.Alias", editor);
         Assert.Contains("popup.DefaultName = selected?.DefaultName", editor);
         Assert.Contains("if (previousId != SelectedId) popup.Close()", editor);

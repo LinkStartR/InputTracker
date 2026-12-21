@@ -75,7 +75,7 @@
             <Grid Grid.Row="0" Margin="20,0,18,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Image Source="Assets/InputTracker.png" Width="23" Height="23" />
+                    <Image Source="/InputTracker;component/Assets/InputTracker.png" Width="23" Height="23" />
                     <TextBlock Text="InputTracker" Margin="9,0,0,0"
                                VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"
                                Foreground="{DynamicResource PrimaryTextBrush}" />

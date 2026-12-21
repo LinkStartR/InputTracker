@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="InputTracker · 开始记录前确认"
-        Icon="Assets/InputTracker.ico"
+        Icon="/InputTracker;component/Assets/InputTracker.ico"
         Width="520" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
@@ -75,7 +75,7 @@
             </Grid.RowDefinitions>
             <Grid Grid.Row="0" Margin="18,0,8,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="Assets/InputTracker.png" Width="24" Height="24" />
+                    <Image Source="/InputTracker;component/Assets/InputTracker.png" Width="24" Height="24" />
                     <TextBlock Text="InputTracker" Margin="9,0,0,0"
                                VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
                 </StackPanel>

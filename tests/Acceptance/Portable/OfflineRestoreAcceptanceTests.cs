@@ -160,11 +160,11 @@ public sealed class OfflineRestoreAcceptanceTests
     [Fact]
     public void AppSourceLocksUserConsentOrderTerminalStateAndSingleShutdownContract()
     {
-        string controller = ReadAppSource("AppStorageDataTools.cs");
-        string coordinator = ReadAppSource("AppOfflineRestoreCoordinator.cs");
+        string controller = ReadAppSource("Services/Storage/AppStorageDataTools.cs");
+        string coordinator = ReadAppSource("Services/Storage/AppOfflineRestoreCoordinator.cs");
         string application = ReadAppSource("App.xaml.cs");
         string window = ReadAppSource("MainWindow.xaml.cs") + ReadAppSource("Views/DataToolsPage.xaml.cs");
-        string collection = ReadAppSource("CollectionController.cs");
+        string collection = ReadAppSource("Services/Capture/CollectionController.cs");
 
         Assert.Contains("PauseReason.User", controller, StringComparison.Ordinal);
         Assert.Contains("InputCaptureState.Paused", controller, StringComparison.Ordinal);
