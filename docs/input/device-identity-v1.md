@@ -18,6 +18,8 @@ The Raw Input callback continues to perform only packet normalization and bounde
 - transport assessment;
 - evidence flags describing which properties were available.
 
+A separate optional display label is read from the friendly name, bus-reported description or driver description. Only parents in the same known non-system container are considered. Generic labels and obvious identifiers are rejected. The label is not identity evidence. Storage retains the last valid label separately from the user alias.
+
 The code never treats an instance-ID suffix, capability bit, interface path segment, or container ID as a serial number. Container ID alone is not a permanent identifier.
 
 ## Win32 sources

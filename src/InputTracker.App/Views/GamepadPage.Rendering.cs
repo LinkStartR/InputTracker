@@ -106,7 +106,7 @@ public partial class GamepadPage
             labels.Select(pair => new DeviceChoice(pair.Key, pair.Value, null)), online);
         DeviceChoice.UpdateSelector(GamepadStatsSelector, choices, GamepadStatsSelector.SelectedValue as Guid?);
         Guid? filter = GamepadStatsSelector.SelectedValue as Guid?;
-        UpdateRename(filter ?? selectedDevice?.PersistentDeviceId, labels, catalog);
+        UpdateRename(filter, GamepadDeviceLabels.Create(catalog, useAliases: false));
         RenderHeatmap(filter, labels.Keys);
     }
 

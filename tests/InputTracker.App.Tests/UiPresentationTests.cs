@@ -183,7 +183,7 @@ public sealed class UiPresentationTests
         Assert.Null(confirm.Attribute("IsDefault"));
         Assert.Equal("Wrap", (string?)message.Attribute("TextWrapping"));
         Assert.Contains("本机数据文件", gamepadActions, StringComparison.Ordinal);
-        Assert.Contains("不会记录摇杆移动或扳机行程", gamepadActions, StringComparison.Ordinal);
+        Assert.Contains("不保存摇杆轨迹或扳机行程", gamepadActions, StringComparison.Ordinal);
         Assert.Contains("暂不授权", gamepadActions, StringComparison.Ordinal);
         Assert.Contains("保存校准", gamepadActions, StringComparison.Ordinal);
         Assert.Contains("启用统计", gamepadActions, StringComparison.Ordinal);
@@ -302,7 +302,7 @@ public sealed class UiPresentationTests
         Assert.Contains("Content=\"键盘统计\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("Content=\"鼠标按键统计\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("Content=\"键盘和鼠标\"", windowXaml, StringComparison.Ordinal);
-        Assert.Contains("Content=\"手柄按键统计\"", windowXaml, StringComparison.Ordinal);
+        Assert.Contains("Content=\"手柄按键与摇杆\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DeletionKeyboardDeviceSelector\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DeletionMouseDeviceSelector\"", windowXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"DeletionGamepadDeviceSelector\"", windowXaml, StringComparison.Ordinal);

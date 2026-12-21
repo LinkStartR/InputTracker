@@ -104,7 +104,7 @@
                         <TextBlock Text="统计项目" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Margin="0,6,0,0" FontSize="14" TextWrapping="Wrap"
-                                   Text="键盘按设备和日期统计各按键的次数与按住时长。&#x0a;鼠标按设备统计各按键的次数。" />
+                                   Text="键盘按设备和日期统计各按键的次数与按住时长。&#x0a;鼠标按设备统计各按键的次数、按住时长和滚轮分方向总量。&#x0a;保存系统提供的设备名称及自定义名称。" />
                     </StackPanel>
                 </Border>
 

@@ -12,20 +12,23 @@ public partial class GamepadPage
     private Guid? _renameId;
     private IReadOnlyList<StorageGamepadButtonPeriodAggregate>? _lastMotion;
 
-    private void UpdateRename(Guid? id, IReadOnlyDictionary<Guid, string> labels, IReadOnlyList<StorageDeviceInfo> devices)
+    private void UpdateRename(Guid? id, IReadOnlyDictionary<Guid, string> defaultLabels)
     {
-        GamepadRename.Visibility = id.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        GamepadRenamePopup.Visibility = id.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        if (id is Guid device)
+            GamepadRenamePopup.DefaultName = defaultLabels.GetValueOrDefault(device, "手柄");
         if (_renameId == id) return;
-        GamepadRename.IsExpanded = false;
+        GamepadRenamePopup.Close();
         _renameId = id;
-        AliasFeedback.Text = "";
-        if (id is not Guid device) return;
-        GamepadRename.Header = $"重命名 · {labels.GetValueOrDefault(device, "手柄")}";
-        GamepadAlias.Text = devices.FirstOrDefault(d => d.DeviceId == device)?.Alias ?? "";
     }
 
-    private void SaveAlias_Click(object sender, RoutedEventArgs e) => Rename(GamepadAlias.Text);
-    private void ClearAlias_Click(object sender, RoutedEventArgs e) => Rename(null);
+    private void PrepareRename()
+    {
+        if (_renameId is Guid id)
+            GamepadRenamePopup.Alias = _storage?.ListDevices().FirstOrDefault(d => d.DeviceId == id)?.Alias ?? "";
+        GamepadRenamePopup.Status = "";
+        GamepadRenamePopup.SetEnabled(true, GamepadRenamePopup.Alias.Length > 0);
+    }
 
     private void Rename(string? alias)
     {
@@ -33,12 +36,10 @@ public partial class GamepadPage
         try
         {
             _storage.SetDeviceAlias(id, alias);
-            _renameId = null;
+            GamepadRenamePopup.Close();
             RefreshGamepadUi();
-            GamepadRename.IsExpanded = true;
-            AliasFeedback.Text = string.IsNullOrWhiteSpace(alias) ? "已恢复默认名称" : "已保存";
         }
-        catch (Exception) { AliasFeedback.Text = "名称未保存，请重试。"; }
+        catch (Exception) { GamepadRenamePopup.Status = "名称未保存，请重试。"; }
     }
 
     private void RenderMovement(IReadOnlyList<StorageGamepadButtonPeriodAggregate> rows)

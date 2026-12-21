@@ -5,10 +5,7 @@ namespace InputTracker;
 
 internal sealed class DeviceAliasEditor(
     System.Windows.Controls.ComboBox selector,
-    System.Windows.Controls.TextBox input,
-    System.Windows.Controls.Button save,
-    System.Windows.Controls.Button clear,
-    TextBlock status,
+    DeviceAliasPopup popup,
     DashboardViewModel? dashboard,
     Func<Task> refreshDashboard,
     Action<bool> setSaving)
@@ -24,7 +21,9 @@ internal sealed class DeviceAliasEditor(
         IsUpdating = true;
         try
         {
+            Guid? previousId = SelectedId;
             DeviceChoice.UpdateSelector(selector, choices, selectedDeviceId);
+            if (previousId != SelectedId) popup.Close();
             UpdateControls();
         }
         finally
@@ -42,47 +41,56 @@ internal sealed class DeviceAliasEditor(
     public Task SelectionChangedAsync()
     {
         UpdateControls();
-        status.Text = "改名保留原记录。无序列号的同型号设备重连后可能无法区分。";
+        popup.Status = "改名保留原记录。无序列号的同型号设备重连后可能无法区分。";
         return refreshDashboard();
+    }
+
+    public void Prepare()
+    {
+        DeviceChoice? selected = selector.SelectedItem as DeviceChoice;
+        popup.Alias = selected?.Alias ?? string.Empty;
+        popup.DefaultName = selected?.DefaultName ?? string.Empty;
+        popup.Status = "改名保留原记录。无序列号的同型号设备重连后可能无法区分。";
+        UpdateControls();
     }
 
     private void UpdateControls()
     {
         DeviceChoice? selected = selector.SelectedItem as DeviceChoice;
-        if (!input.IsKeyboardFocusWithin)
-            input.Text = selected?.Alias ?? string.Empty;
+        if (!popup.IsOpen) popup.Alias = selected?.Alias ?? string.Empty;
+        popup.DefaultName = selected?.DefaultName ?? string.Empty;
 
         bool enabled = selected?.DeviceId is not null && !_saving;
-        input.IsEnabled = enabled;
-        save.IsEnabled = enabled;
-        clear.IsEnabled = enabled && selected?.Alias is not null;
+        popup.SetEnabled(enabled, selected?.Alias is not null);
     }
 
-    public async Task ChangeDeviceAliasAsync(bool remove)
+    public async Task<bool> ChangeDeviceAliasAsync(bool remove)
     {
         if (dashboard is null || SelectedId is not Guid deviceId)
         {
-            status.Text = "请先选择一个设备。";
-            return;
+            popup.Status = "请先选择一个设备。";
+            return false;
         }
 
-        string? requestedAlias = remove ? null : input.Text;
+        string? requestedAlias = remove ? null : popup.Alias;
         setSaving(true);
         try
         {
             StorageDeviceInfo updated = await dashboard.SetDeviceAliasAsync(deviceId, requestedAlias);
             if (SelectedId == deviceId)
             {
-                input.Text = updated.Alias ?? string.Empty;
-                status.Text = updated.Alias is null
+                popup.Alias = updated.Alias ?? string.Empty;
+                popup.Status = updated.Alias is null
                     ? "已恢复默认名称。"
                     : $"已保存为“{updated.Alias}”。";
             }
             await refreshDashboard();
+            return true;
         }
         catch (Exception error)
         {
-            status.Text = UserFacingError.Describe(error, "名称未保存，请重试。");
+            popup.Status = UserFacingError.Describe(error, "名称未保存，请重试。");
+            return false;
         }
         finally
         {

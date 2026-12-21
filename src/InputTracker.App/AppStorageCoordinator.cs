@@ -102,10 +102,14 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
     private Guid? _unattributedKeyboard;
     private Guid? _unattributedMouse;
 
-    public AppStorageCoordinator(IAppStorageWriter storage, Guid calibrationSessionId, PortableSettingsStore? settings = null)
+    private readonly bool _mouseActivityEnabled;
+
+    public AppStorageCoordinator(IAppStorageWriter storage, Guid calibrationSessionId, PortableSettingsStore? settings = null,
+        bool mouseActivityEnabled = false)
     {
         _storage = storage ?? throw new ArgumentNullException(nameof(storage));
         _settings = settings;
+        _mouseActivityEnabled = mouseActivityEnabled;
         if (calibrationSessionId == Guid.Empty)
         {
             throw new ArgumentException("Calibration session must be non-empty.", nameof(calibrationSessionId));
@@ -160,7 +164,8 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                 identity.Transport == DeviceTransportAssessment.Bluetooth,
                 identity.Transport == DeviceTransportAssessment.RemoteDesktop,
                 identity.Transport == DeviceTransportAssessment.KnownVirtual,
-                identity.Transport == DeviceTransportAssessment.Indeterminate));
+                identity.Transport == DeviceTransportAssessment.Indeterminate,
+                DetectedName: identity.DetectedName));
             return ValueTask.CompletedTask;
         }
         if (runtimeId == RuntimeDeviceId.Unattributed
@@ -179,7 +184,8 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             identity.Transport == DeviceTransportAssessment.Bluetooth,
             identity.Transport == DeviceTransportAssessment.RemoteDesktop,
             identity.Transport == DeviceTransportAssessment.KnownVirtual,
-            identity.Transport == DeviceTransportAssessment.Indeterminate);
+            identity.Transport == DeviceTransportAssessment.Indeterminate,
+            identity.DetectedName);
         return ValueTask.CompletedTask;
     }
 
@@ -207,7 +213,8 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         bool isBluetooth,
         bool isRemoteDesktop,
         bool isVirtual,
-        bool isIndeterminate)
+        bool isIndeterminate,
+        string? detectedName = null)
     {
         if (runtimeId == RuntimeDeviceId.Unattributed
             || kind is not RawDeviceKind.Keyboard and not RawDeviceKind.Mouse)
@@ -224,7 +231,8 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             isBluetooth,
             isRemoteDesktop,
             isVirtual,
-            isIndeterminate));
+            isIndeterminate,
+            DetectedName: detectedName));
         MapRuntimeDevice(runtimeId, resolution.Device.DeviceId);
     }
 
@@ -247,6 +255,17 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             case CapturedInputKind.Mouse:
             {
                 MouseRawEvent value = input.Mouse;
+                if (!_mouseActivityEnabled)
+                {
+                    const MouseButtonChanges down = MouseButtonChanges.LeftDown | MouseButtonChanges.RightDown
+                        | MouseButtonChanges.MiddleDown | MouseButtonChanges.X1Down | MouseButtonChanges.X2Down;
+                    MouseButtonChanges pressed = value.ButtonChanges & down;
+                    if (pressed != MouseButtonChanges.None)
+                        _storage.WriteMouseButtons(new StorageMouseButtonTransition(
+                            Resolve(value.DeviceId, StorageDeviceKind.Mouse), _calibrationSessionId, value.Timestamp,
+                            (ushort)pressed));
+                    break;
+                }
                 if (value.ButtonChanges != MouseButtonChanges.None || value.VerticalWheelDelta != 0 || value.HorizontalWheelDelta != 0)
                 {
                     _storage.WriteMouseButtons(new StorageMouseButtonTransition(

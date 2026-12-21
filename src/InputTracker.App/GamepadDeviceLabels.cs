@@ -4,7 +4,7 @@ namespace InputTracker;
 
 internal static class GamepadDeviceLabels
 {
-    internal static IReadOnlyDictionary<Guid, string> Create(IReadOnlyList<StorageDeviceInfo> devices)
+    internal static IReadOnlyDictionary<Guid, string> Create(IReadOnlyList<StorageDeviceInfo> devices, bool useAliases = true)
     {
         ArgumentNullException.ThrowIfNull(devices);
         var labels = new Dictionary<Guid, string>();
@@ -15,9 +15,9 @@ internal static class GamepadDeviceLabels
                      .ThenBy(value => value.DeviceId))
         {
             ordinal++;
-            labels[device.DeviceId] = string.IsNullOrWhiteSpace(device.Alias)
-                ? $"手柄 {ordinal}"
-                : device.Alias;
+            labels[device.DeviceId] = useAliases && !string.IsNullOrWhiteSpace(device.Alias)
+                ? device.Alias
+                : device.DetectedName ?? $"手柄 {ordinal}";
         }
 
         return labels;

@@ -4,6 +4,26 @@ using InputTracker.Storage;
 
 public sealed class DashboardViewModelTests
 {
+    [Theory]
+    [InlineData(StorageDeviceKind.Keyboard)]
+    [InlineData(StorageDeviceKind.Mouse)]
+    [InlineData(StorageDeviceKind.Gamepad)]
+    public void AliasOverridesDetectedNameWithoutChangingTheResetTarget(StorageDeviceKind kind)
+    {
+        var device = new StorageDeviceInfo(Guid.NewGuid(), kind,
+            StorageDeviceIdentityConfidence.ReconnectableHardware,
+            StorageDeviceIdentityAmbiguity.None, "自定义", 1, 2, "Device Model");
+        DeviceChoice choice = Assert.Single(DeviceChoice.For([device], kind));
+        Assert.Equal("自定义", choice.DisplayName);
+        Assert.Equal("Device Model", choice.DefaultName);
+        Assert.Equal("Device Model", DeviceChoice.FormatDeviceDisplayName(device with { Alias = null }));
+        if (kind == StorageDeviceKind.Gamepad)
+        {
+            Assert.Equal("自定义", GamepadDeviceLabels.Create([device])[device.DeviceId]);
+            Assert.Equal("Device Model", GamepadDeviceLabels.Create([device], useAliases: false)[device.DeviceId]);
+        }
+    }
+
     [Fact]
     public void StatisticsKeepOfflineHistoryAndNamesAsDevicesReconnect()
     {

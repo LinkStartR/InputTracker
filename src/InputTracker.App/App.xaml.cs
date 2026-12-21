@@ -134,7 +134,8 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
                 gamepadAutoDetect = GamepadStartupPolicy.ShouldAutoDetect(
                     gamepadSettings, knownDevices, _storage.GetGamepadConfiguration);
                 _storageCoordinator = new AppStorageCoordinator(
-                    new StorageServiceWriter(_storage), calibrationSession, _settings);
+                    new StorageServiceWriter(_storage), calibrationSession, _settings,
+                    mouseActivityEnabled: gamepadSettings.MouseActivityConsentGranted);
                 gamepadAutoStart = GamepadStartupPolicy.ShouldAutoStart(
                     gamepadSettings, knownDevices, _storage.GetGamepadConfiguration);
                 _storageCoordinator.InitializeGamepadCapture(gamepadAutoStart);

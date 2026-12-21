@@ -38,7 +38,7 @@ Open holds are never persisted as exact events. `Dispose` without `Stop` does no
 
 ## Current read and mouse-button contracts
 
-Period and custom-date-range queries use an explicit Windows time-zone ID and produce non-empty half-open UTC ranges. ISO weeks start on Monday. Keyboard results are per device and physical key. Mouse results are per-device daily counts for left, right, middle, X1, and X2 button-down events. The public service does not save or expose mouse positions, routes, wheel movement, event order, per-event timestamps, trajectory playback, or mouse sequence streams. Query, export, backup/restore, and daily-aggregate deletion contracts are specified in their companion documents.
+Period and custom-date-range queries use an explicit Windows time-zone ID and produce non-empty half-open UTC ranges. ISO weeks start on Monday. Keyboard results are per device and physical key. Mouse results are per-device daily counts for left, right, middle, X1, and X2 button-down events. The public service does not save or expose mouse positions, routes, individual wheel events, event order, per-event timestamps, trajectory playback, or mouse sequence streams. Query, export, backup/restore, and daily-aggregate deletion contracts are specified in their companion documents.
 
 The service implements the single-owner lifecycle, keyboard ingestion, direct mouse-button aggregation, and the public data-tool operations described in the companion documents. Legacy spool and chunk support is retained for compatibility and backup/recovery handling; it is not initialized by the current App capture path.
 
@@ -49,3 +49,5 @@ Gamepad collection has separate explicit user consent and remains disabled until
 Schema v8 adds direction and duration_us to gamepad_daily. Direction -1 identifies button presses. Values 0 through 7 identify excursions clockwise from north for the left or right stick, separate from L3/R3 presses. A normalized radius of 0.30 starts an excursion. Returning to 0.18 or less ends it. The peak sets its direction. Stick excursions are counted on the start day when settled. Trigger counts use the down edge. Durations are split at local midnight. Pause, device removal and normal stop settle active movements. No sample sequence or route is persisted. Existing configurations continue with button-only statistics until the user enables the extended scope.
 
 Migration checksums use LF for new builds and recognize historical CRLF source files for v1–v7. Previously stored counts are preserved with direction -1 and duration 0.
+
+Schema v9 stores daily mouse button hold durations and wheel totals by direction. Existing button-only consent does not enable these metrics. Schema v10 stores a filtered detected_name independently of alias. Neither label affects identity resolution. A reset clears only the alias.

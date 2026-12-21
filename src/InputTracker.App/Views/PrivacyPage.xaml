@@ -25,6 +25,7 @@
                                    FontSize="14"
                                    LineHeight="22"
                                    TextWrapping="Wrap" />
+                        <TextBlock Text="系统识别的设备名与自定义名称分别保存在本机。重置命名会恢复默认名称，保留统计记录。" TextWrapping="Wrap" Margin="0,6,0,0" />
                         <Expander x:Name="FaultDetails" Header="故障详情" Visibility="Collapsed" Margin="0,8,0,0">
                             <TextBlock x:Name="FaultMessage" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </Expander>
@@ -53,7 +54,7 @@
                     <StackPanel>
                         <TextBlock Text="鼠标" FontWeight="SemiBold" />
                         <TextBlock Margin="0,6,0,0"
-                                   Text="按设备统计各键次数。"
+                                   Text="按设备统计各键次数。仅在授权范围包含时统计按住时长和滚轮分方向总量。"
                                    FontSize="13"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" />

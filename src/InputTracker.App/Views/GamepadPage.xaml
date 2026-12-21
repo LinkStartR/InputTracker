@@ -88,16 +88,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Expander x:Name="GamepadRename" Header="重命名手柄" Visibility="Collapsed" Margin="0,8,0,0">
-                        <StackPanel>
-                            <WrapPanel Margin="0,8,0,0">
-                                <TextBox x:Name="GamepadAlias" Width="260" MaxLength="128" AutomationProperties.Name="手柄名称" />
-                                <Button Content="保存" Margin="8,0,0,0" Click="SaveAlias_Click" />
-                                <Button Content="恢复默认" Margin="8,0,0,0" Click="ClearAlias_Click" />
-                            </WrapPanel>
-                            <TextBlock x:Name="AliasFeedback" FontSize="12" Margin="0,4,0,0" />
-                        </StackPanel>
-                    </Expander>
+                    <local:DeviceAliasPopup x:Name="GamepadRenamePopup" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,8,0,0" />
                     <Grid Margin="0,12,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

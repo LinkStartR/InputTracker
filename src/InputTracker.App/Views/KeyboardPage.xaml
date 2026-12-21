@@ -22,36 +22,11 @@
                             <ComboBox x:Name="KeyboardDeviceSelector"
                                       ItemTemplate="{StaticResource StatisticsDevice}" TextSearch.TextPath="DisplayName" SelectedValuePath="DeviceId"
                                       SelectionChanged="QuerySelection_Changed" />
-                            <Expander Margin="0,8,0,0" Header="重命名设备" IsExpanded="False">
-                                <Expander.Style>
-                                    <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding SelectedValue, ElementName=KeyboardDeviceSelector}" Value="{x:Null}">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Expander.Style>
-                                <StackPanel Margin="0,8,0,0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="KeyboardAliasInput" MaxLength="128" />
-                                        <Button x:Name="SaveKeyboardAliasButton" Grid.Column="1" MinWidth="64"
-                                                Margin="6,0,0,0" Content="保存" IsEnabled="False"
-                                                Click="SaveKeyboardAliasButton_Click" />
-                                        <Button x:Name="ClearKeyboardAliasButton" Grid.Column="2" MinWidth="64"
-                                                Margin="6,0,0,0" Content="清除" IsEnabled="False"
-                                                Click="ClearKeyboardAliasButton_Click" />
-                                    </Grid>
-                                    <TextBlock x:Name="KeyboardAliasStatusText" Margin="0,6,0,0"
-                                               Text="改名保留原记录。无序列号的同型号设备重连后可能无法区分。" FontSize="13"
-                                               Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Expander>
+                            <local:DeviceAliasPopup x:Name="KeyboardRenamePopup" Margin="0,8,0,0" HorizontalAlignment="Right">
+                                <local:DeviceAliasPopup.Style><Style TargetType="local:DeviceAliasPopup"><Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=KeyboardDeviceSelector}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers></Style></local:DeviceAliasPopup.Style>
+                            </local:DeviceAliasPopup>
                         </StackPanel>
                     </Grid>
                     <Grid Margin="0,14,0,0">

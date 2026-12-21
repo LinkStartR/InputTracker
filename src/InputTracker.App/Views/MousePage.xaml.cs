@@ -7,28 +7,24 @@ public partial class MousePage : System.Windows.Controls.UserControl
 {
     private DeviceAliasEditor? _editor;
 
-    public MousePage() => InitializeComponent();
+    public MousePage()
+    {
+        InitializeComponent();
+        MouseRenamePopup.Opening += (_, _) => _editor?.Prepare();
+        MouseRenamePopup.SaveRequested += async (_, _) => { if (_editor is not null && await _editor.ChangeDeviceAliasAsync(false)) MouseRenamePopup.Close(); };
+        MouseRenamePopup.ResetRequested += async (_, _) => { if (_editor is not null && await _editor.ChangeDeviceAliasAsync(true)) MouseRenamePopup.Close(); };
+    }
 
     internal DeviceAliasEditor Configure(DashboardViewModel? dashboard, Func<Task> refresh, Action<bool> setSaving) =>
-        _editor = new DeviceAliasEditor(MouseDeviceSelector, MouseAliasInput,
-            SaveMouseAliasButton, ClearMouseAliasButton, MouseAliasStatusText, dashboard, refresh, setSaving);
+        _editor = new DeviceAliasEditor(MouseDeviceSelector, MouseRenamePopup, dashboard, refresh, setSaving);
 
     private async void QuerySelection_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_editor is null || _editor.IsUpdating) return;
+        MouseRenamePopup.Close();
         MousePageStatusText.Text = "正在加载…";
         SetMouseButtonCountLabels(null);
         await _editor.SelectionChangedAsync();
-    }
-
-    private async void SaveMouseAliasButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editor is not null) await _editor.ChangeDeviceAliasAsync(remove: false);
-    }
-
-    private async void ClearMouseAliasButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editor is not null) await _editor.ChangeDeviceAliasAsync(remove: true);
     }
 
     internal void Render(MouseButtonCounts buttons)

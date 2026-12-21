@@ -25,6 +25,9 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
     public GamepadPage()
     {
         InitializeComponent();
+        GamepadRenamePopup.Opening += (_, _) => PrepareRename();
+        GamepadRenamePopup.SaveRequested += (_, _) => Rename(GamepadRenamePopup.Alias);
+        GamepadRenamePopup.ResetRequested += (_, _) => Rename(null);
         GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
         RenderMovement([]);
     }
@@ -51,7 +54,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
         GamepadStatsSelector.SelectionChanged += (_, _) =>
         {
             if (_updatingGamepadUi) return;
-            GamepadRename.IsExpanded = false;
+            GamepadRenamePopup.Close();
             RefreshGamepadUi();
         };
         GamepadDeviceSelector.SelectionChanged += GamepadDeviceSelector_SelectionChanged;

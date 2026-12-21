@@ -10,7 +10,8 @@ internal sealed record PortableSettings(
     bool GamepadCaptureEnabled = false,
     Guid? GamepadDeviceId = null,
     Dictionary<Guid, GamepadBrand>? GamepadBrands = null,
-    bool GamepadMotionEnabled = false);
+    bool GamepadMotionEnabled = false,
+    bool MouseActivityConsentGranted = false);
 
 internal enum GamepadBrand
 {
@@ -67,7 +68,8 @@ internal sealed class PortableSettingsStore
 
     public void GrantCollectionConsent() => Update(settings => settings with
     {
-        CollectionConsentGranted = true
+        CollectionConsentGranted = true,
+        MouseActivityConsentGranted = true
     });
 
     public void SetGamepadConsent(bool granted) => Update(settings => settings with

@@ -7,6 +7,21 @@ using System.IO;
 public sealed class AppStorageCoordinatorTests
 {
     [Fact]
+    public async Task ExistingConsentKeepsMouseStatisticsLimitedToPresses()
+    {
+        var store = new FakeWriter(StorageServiceState.Running);
+        var coordinator = new AppStorageCoordinator(store, Guid.NewGuid());
+        RuntimeDeviceId runtime = new(5);
+        coordinator.MapRuntimeDevice(runtime, Guid.NewGuid());
+        await coordinator.WriteAsync(CapturedInput.FromMouse(new MouseRawEvent(
+            runtime, 0, 0, MouseMotionKind.Relative, false, MouseButtonChanges.LeftUp, 120, 0, 1)), default);
+        Assert.Null(store.Mouse);
+        await coordinator.WriteAsync(CapturedInput.FromMouse(new MouseRawEvent(
+            runtime, 0, 0, MouseMotionKind.Relative, false, MouseButtonChanges.LeftDown, 0, 120, 2)), default);
+        Assert.Equal(0, store.Mouse!.Value.HorizontalWheelDelta);
+    }
+
+    [Fact]
     public async Task KeyboardOverrunSettlesHoldsWithoutForgettingTheDevice()
     {
         var store = new FakeWriter(StorageServiceState.Running);
@@ -131,7 +146,7 @@ public sealed class AppStorageCoordinatorTests
     public async Task OnlyWheelAndButtonsReachStorageWithoutCoordinates()
     {
         var store = new FakeWriter(StorageServiceState.Running);
-        var coordinator = new AppStorageCoordinator(store, Guid.NewGuid());
+        var coordinator = new AppStorageCoordinator(store, Guid.NewGuid(), mouseActivityEnabled: true);
         coordinator.MapRuntimeDevice(new RuntimeDeviceId(10), Guid.NewGuid());
 
         await coordinator.WriteAsync(CapturedInput.FromMouse(new MouseRawEvent(
@@ -151,7 +166,7 @@ public sealed class AppStorageCoordinatorTests
         var store = new FakeWriter(StorageServiceState.Running);
         Guid calibration = Guid.NewGuid();
         Guid device = Guid.NewGuid();
-        var coordinator = new AppStorageCoordinator(store, calibration);
+        var coordinator = new AppStorageCoordinator(store, calibration, mouseActivityEnabled: true);
         coordinator.MapRuntimeDevice(new RuntimeDeviceId(4), device);
 
         await coordinator.WriteAsync(CapturedInput.FromKeyboard(new KeyboardPhysicalEvent(

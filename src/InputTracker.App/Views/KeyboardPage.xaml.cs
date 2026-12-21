@@ -7,26 +7,22 @@ public partial class KeyboardPage : System.Windows.Controls.UserControl
 {
     private DeviceAliasEditor? _editor;
 
-    public KeyboardPage() => InitializeComponent();
+    public KeyboardPage()
+    {
+        InitializeComponent();
+        KeyboardRenamePopup.Opening += (_, _) => _editor?.Prepare();
+        KeyboardRenamePopup.SaveRequested += async (_, _) => { if (_editor is not null && await _editor.ChangeDeviceAliasAsync(false)) KeyboardRenamePopup.Close(); };
+        KeyboardRenamePopup.ResetRequested += async (_, _) => { if (_editor is not null && await _editor.ChangeDeviceAliasAsync(true)) KeyboardRenamePopup.Close(); };
+    }
 
     internal DeviceAliasEditor Configure(DashboardViewModel? dashboard, Func<Task> refresh, Action<bool> setSaving) =>
-        _editor = new DeviceAliasEditor(KeyboardDeviceSelector, KeyboardAliasInput,
-            SaveKeyboardAliasButton, ClearKeyboardAliasButton, KeyboardAliasStatusText, dashboard, refresh, setSaving);
+        _editor = new DeviceAliasEditor(KeyboardDeviceSelector, KeyboardRenamePopup, dashboard, refresh, setSaving);
 
     private async void QuerySelection_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_editor is null || _editor.IsUpdating) return;
+        KeyboardRenamePopup.Close();
         await _editor.SelectionChangedAsync();
-    }
-
-    private async void SaveKeyboardAliasButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editor is not null) await _editor.ChangeDeviceAliasAsync(remove: false);
-    }
-
-    private async void ClearKeyboardAliasButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editor is not null) await _editor.ChangeDeviceAliasAsync(remove: true);
     }
 
     internal void Render(KeyboardHeatmapPresentation heatmap, string summary)

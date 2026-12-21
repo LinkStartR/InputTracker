@@ -3,22 +3,45 @@ namespace InputTracker.App.Tests;
 public sealed class DeviceAliasUiTests
 {
     [Fact]
-    public void KeyboardAndMousePagesExposeBoundedSaveAndClearControls()
+    public void AllDevicePagesUseSharedBoundedRenamePopup()
     {
         string root = FindRepositoryRoot();
         string views = Path.Combine(root, "src", "InputTracker.App", "Views");
-        string xaml = File.ReadAllText(Path.Combine(views, "KeyboardPage.xaml"))
-            + File.ReadAllText(Path.Combine(views, "MousePage.xaml"));
-        string code = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "DeviceAliasEditor.cs"));
+        foreach (string page in new[] { "Keyboard", "Mouse", "Gamepad" })
+        {
+            string xaml = File.ReadAllText(Path.Combine(views, page + "Page.xaml"));
+            Assert.Contains("<local:DeviceAliasPopup", xaml);
+            Assert.DoesNotContain("<Popup ", xaml);
+        }
+        string markup = File.ReadAllText(Path.Combine(views, "DeviceAliasPopup.xaml"));
+        Assert.Contains("MaxLength=\"128\"", markup);
+        Assert.Contains("StaysOpen=\"False\"", markup);
+        Assert.Contains("PlacementTarget=\"{Binding ElementName=Anchor}\"", markup);
+        Assert.Contains("重置命名", markup);
+        Assert.Contains("取消", markup);
+        Assert.Contains("保存", markup);
+        string popup = File.ReadAllText(Path.Combine(views, "DeviceAliasPopup.xaml.cs"));
+        Assert.Contains("Key.Escape", popup);
+        Assert.Contains("Key.Enter", popup);
+        string editor = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "DeviceAliasEditor.cs"));
+        Assert.Contains("SetDeviceAliasAsync", editor);
+        Assert.Contains("remove ? null : popup.Alias", editor);
+    }
 
-        Assert.Contains("x:Name=\"KeyboardAliasInput\"", xaml);
-        Assert.Contains("x:Name=\"MouseAliasInput\"", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "MaxLength=\"128\""));
-        Assert.Contains("SaveKeyboardAliasButton_Click", xaml);
-        Assert.Contains("ClearKeyboardAliasButton_Click", xaml);
-        Assert.Contains("SaveMouseAliasButton_Click", xaml);
-        Assert.Contains("ClearMouseAliasButton_Click", xaml);
-        Assert.Contains("SetDeviceAliasAsync", code);
+    [Fact]
+    public void RefreshKeepsOpenDraftAndUpdatesDefaultNames()
+    {
+        string root = FindRepositoryRoot();
+        string views = Path.Combine(root, "src", "InputTracker.App", "Views");
+        string editor = File.ReadAllText(Path.Combine(root, "src", "InputTracker.App", "DeviceAliasEditor.cs"));
+        Assert.Contains("if (!popup.IsOpen) popup.Alias", editor);
+        Assert.Contains("popup.DefaultName = selected?.DefaultName", editor);
+        Assert.Contains("if (previousId != SelectedId) popup.Close()", editor);
+        string gamepad = File.ReadAllText(Path.Combine(views, "GamepadPage.Motion.cs"));
+        Assert.True(gamepad.IndexOf("GamepadRenamePopup.DefaultName =", StringComparison.Ordinal)
+            < gamepad.IndexOf("if (_renameId == id) return;", StringComparison.Ordinal));
+        string rendering = File.ReadAllText(Path.Combine(views, "GamepadPage.Rendering.cs"));
+        Assert.Contains("GamepadDeviceLabels.Create(catalog, useAliases: false)", rendering);
     }
 
     [Theory]
@@ -35,19 +58,6 @@ public sealed class DeviceAliasUiTests
         Assert.True(handler >= 0);
         Assert.True(readinessGuard > handler);
         Assert.True(editorUpdate > readinessGuard);
-    }
-
-    private static int CountOccurrences(string value, string expected)
-    {
-        int count = 0;
-        int offset = 0;
-        while ((offset = value.IndexOf(expected, offset, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            offset += expected.Length;
-        }
-
-        return count;
     }
 
     private static string FindRepositoryRoot()

@@ -5,6 +5,7 @@ namespace InputTracker;
 internal sealed record DeviceChoice(Guid? DeviceId, string DisplayName, string? Alias)
 {
     public bool IsOnline { get; init; }
+    public string DefaultName { get; init; } = DisplayName;
 
     internal static DeviceChoice[] ForStatistics(string label, IEnumerable<DeviceChoice> devices,
         IReadOnlySet<Guid> online) =>
@@ -16,7 +17,10 @@ internal sealed record DeviceChoice(Guid? DeviceId, string DisplayName, string? 
     internal static DeviceChoice[] For(IReadOnlyList<StorageDeviceInfo> devices, StorageDeviceKind kind) =>
         devices.Where(device => device.Kind == kind)
             .Select((device, index) => new DeviceChoice(
-                device.DeviceId, FormatDeviceDisplayName(device, index + 1), device.Alias))
+                device.DeviceId, FormatDeviceDisplayName(device, index + 1), device.Alias)
+            {
+                DefaultName = FormatDeviceDisplayName(device with { Alias = null }, index + 1)
+            })
             .ToArray();
 
     internal static string FormatDeviceDisplayName(StorageDeviceInfo value, int ordinal = 1)
@@ -28,7 +32,7 @@ internal sealed record DeviceChoice(Guid? DeviceId, string DisplayName, string? 
             StorageDeviceKind.Mouse => "鼠标",
             _ => "手柄"
         };
-        return value.Alias ?? $"{kind}{ordinal}";
+        return value.Alias ?? value.DetectedName ?? $"{kind}{ordinal}";
     }
 
     internal static DeviceChoice[] WithTotal(string label, IEnumerable<DeviceChoice> devices) =>

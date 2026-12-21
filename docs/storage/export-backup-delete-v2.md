@@ -10,7 +10,7 @@
 ## Backup and restore
 
 - A backup is a `.itbackup` ZIP with format version 1, the current storage schema version, and a manifest containing every declared file's exact length and SHA-256.
-- The SQLite backup includes gamepad configuration revisions (including mapped HID descriptor coordinates) and daily button, stick direction and duration aggregates. Raw device identity strings and raw control values are never included; v6 and v7 backups remain accepted and are migrated to the current schema during restore.
+- The SQLite backup includes gamepad configuration revisions (including mapped HID descriptor coordinates) and daily button, stick direction and duration aggregates. Raw device identity strings and raw control values are never included; v6 through v10 backups remain accepted and are migrated to the current schema during restore.
 - SQLite is copied with the SQLite online backup API. Only top-level committed spool and chunk artifacts are copied. Every staged backup is reopened through `StorageService` before the archive is published.
 - Backup is allowed only while Storage is Created, Paused, or Stopped and has no open holds, pending keyboard rows, or buffered mouse data.
 - Restore accepts only a contained, non-reparse backup file. Before extraction it enforces at most 100,000 payload entries, 64 GiB per entry, 512 GiB total uncompressed bytes, a 1000:1 expansion ceiling with 64 MiB slack, and at least 2 GiB free-space reserve. It then extracts only the allowlisted database/spool/chunk paths, checks lengths, SHA-256, format/schema versions, and reopens the staged store before touching live data.
@@ -20,7 +20,7 @@
 
 ## Daily aggregate range deletion
 
-- Mouse trajectory collection and playback remain removed. The user may choose one keyboard's daily key statistics, one mouse's daily button statistics, one selected gamepad's daily button, direction and duration statistics, or one explicitly selected keyboard-and-mouse pair for one combined deletion; gamepads are deleted separately. Mouse movement, coordinates, wheel data, and trajectory files are not restored or created.
+- Mouse trajectory collection and playback remain removed. The user may choose one keyboard's daily key statistics, one mouse's daily button statistics, one selected gamepad's daily button, direction and duration statistics, or one explicitly selected keyboard-and-mouse pair for one combined deletion; gamepads are deleted separately. Backups include display labels and any daily mouse hold and wheel totals. No mouse positions or individual wheel events are stored.
 - `PreviewDeletionAsync` accepts a UTC half-open range `[start,end)`. It resolves every overlapping `capture_local_date` with that row's stored Windows time-zone identifier. Execution is available only when every overlapping local-day bucket lies wholly inside the selected range; a partial day or mixed-zone boundary fails closed instead of estimating counts.
 - The preview fingerprint covers the device, range, durable ordinals, every targeted physical-key, mouse-button, or gamepad-button row, its local date/time zone, configuration revision where applicable, press count, direction and duration when applicable. The 64-character confirmation token is tied to that fingerprint. Any data change after preview makes execution fail and requires a new preview.
 - Execution requires Created, user-paused, or Stopped Storage with no accepted writes, open holds, or pending aggregates. The App narrows this to an explicit user pause and a final `Yes/No` warning.
