@@ -37,9 +37,10 @@ internal sealed class GamepadAutomaticCalibration
         foreach (var pair in _values)
             _stepValues[pair.Key] = _resting.TryGetValue(pair.Key, out GamepadControlEvent resting)
                 ? resting.Value : pair.Value.Value;
+        if (IsTrigger(target) && !_restingConfirmed) ConfirmRestingPoint();
         _blocked = !AllControlsResting();
         Feedback = _blocked ? "请先松开所有按键，再按提示的一个按键。"
-            : AwaitingRestingConfirmation ? "请松开两个扳机并确认松开位置；数字扳机也可直接按下再松开。"
+            : AwaitingRestingConfirmation ? "松开扳机后确认，数字扳机可直接按放。"
             : "请只按提示的一个按键，然后完全松开。";
     }
 
@@ -49,13 +50,17 @@ internal sealed class GamepadAutomaticCalibration
         _resting.Clear();
         foreach (GamepadControlEvent value in _values.Values.Where(IsTriggerAxis))
         {
-            // Centered axes could be sticks or shared triggers. Their meaning needs manual calibration.
-            if (value.Value == value.LogicalMinimum || value.Value == value.LogicalMaximum)
+            double fraction = ((double)value.Value - value.LogicalMinimum!.Value) /
+                ((double)value.LogicalMaximum!.Value - value.LogicalMinimum.Value);
+            bool sharedZ = value.Control.Usage == 0x32 && Math.Abs(fraction - .5) <= .05
+                && !_values.Keys.Any(c => c.UsagePage == 1 && c.Usage == 0x35);
+            if (fraction is >= 0 and <= .05 or >= .95 and <= 1 || sharedZ)
                 _resting[value.Control] = value;
         }
         _restingConfirmed = _resting.Count > 0;
+        foreach (var pair in _resting) _stepValues[pair.Key] = pair.Value.Value;
         Feedback = _restingConfirmed ? "松开位置已确认，请按到底再完全松开提示的扳机。"
-            : "未找到端点松开的独立扳机轴。数字扳机可直接按放；居中轴或共享轴请改用手动校准。";
+            : "未识别扳机轴，请改用手动校准。";
         return _restingConfirmed;
     }
 
@@ -167,7 +172,10 @@ internal sealed class GamepadAutomaticCalibration
             && _resting.TryGetValue(value.Control, out GamepadControlEvent restingPoint))
         {
             long span = (long)value.LogicalMaximum!.Value - value.LogicalMinimum!.Value;
-            if (Math.Abs((long)value.Value - restingPoint.Value) < Math.Ceiling(span * .55)) return;
+            long travel = value.Value > restingPoint.Value
+                ? (long)value.LogicalMaximum.Value - restingPoint.Value
+                : (long)restingPoint.Value - value.LogicalMinimum.Value;
+            if (travel < span * .25 || Math.Abs((long)value.Value - restingPoint.Value) < Math.Ceiling(travel * .40)) return;
             if (HasActiveDigitalControl() || _values.Values.Any(other => other.Control != value.Control && IsMeaningfulChange(other)))
             {
                 Reject("检测到多个控制同时变化，请全部松开后重试当前扳机。");
@@ -250,8 +258,9 @@ internal sealed class GamepadAutomaticCalibration
     private static bool IsNeutral(GamepadControlEvent value) => value.Control.UsagePage == 0x09 ? value.Value == 0
         : value.Value == -1 || value.LogicalMinimum.HasValue && value.LogicalMaximum.HasValue
             && (value.Value < value.LogicalMinimum || value.Value > value.LogicalMaximum);
-    private static bool IsTriggerAxis(GamepadControlEvent value) => value.Control.UsagePage == 0x01
-        && value.Control.Usage is 0x32 or 0x35 or 0x36
+    private static bool IsTriggerAxis(GamepadControlEvent value) =>
+        (value.Control.UsagePage == 0x01 && value.Control.Usage is 0x32 or 0x33 or 0x34 or 0x35 or 0x36
+            || value.Control.UsagePage == 2 && value.Control.Usage is 0xC4 or 0xC5)
         && value.LogicalMinimum.HasValue && value.LogicalMaximum > value.LogicalMinimum;
 
     private sealed record Candidate(GamepadControlId Control, StorageGamepadHidBinding Binding,

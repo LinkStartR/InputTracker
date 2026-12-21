@@ -277,6 +277,36 @@ public sealed class InputWorkerBehaviorTests
     }
 
     [Fact]
+    public async Task SnapshotFindsIdleDevicesAndOnlyReplacesMissingMouseAfterPause()
+    {
+        var counters = new InputPipelineCounters();
+        var queue = new BoundedInputQueue(8, counters);
+        var sink = new RecordingSink();
+        Task run = CreateWorker(queue, counters, sink, new HintProvider()).Start();
+        void Snapshot(long timestamp, nint mouse) =>
+            Assert.True(queue.TryWrite(new InputIngressEvent(IngressEventKind.KeyboardMouseSnapshot, 0,
+                timestamp, ConnectedDevices: new Dictionary<nint, RawDeviceKind>
+                {
+                    [1] = RawDeviceKind.Keyboard, [mouse] = RawDeviceKind.Mouse
+                })));
+        Snapshot(1, 2);
+        Assert.True(queue.TryWrite(new InputIngressEvent(IngressEventKind.Boundary, 0, 2,
+            BoundaryKind: AggregationBoundaryKind.Paused, PauseReasons: PauseReason.User)));
+        Snapshot(3, 3);
+        queue.Complete();
+        await run;
+
+        var changes = sink.Items.Where(item => item.Kind == CapturedInputKind.DeviceChange)
+            .Select(item => item.DeviceChange).ToArray();
+        Assert.Single(changes, change => change.Device.Kind == RawDeviceKind.Keyboard);
+        var mice = changes.Where(change => change.Device.Kind == RawDeviceKind.Mouse).ToArray();
+        Assert.Equal(new[] { DeviceChangeKind.Arrived, DeviceChangeKind.Removed, DeviceChangeKind.Arrived },
+            mice.Select(change => change.Change));
+        Assert.Equal(mice[0].Device.RuntimeId, mice[1].Device.RuntimeId);
+        Assert.NotEqual(mice[0].Device.RuntimeId, mice[2].Device.RuntimeId);
+    }
+
+    [Fact]
     public async Task PauseInvalidatesGamepadHandleIdentityButPreservesKeyboardIdentity()
     {
         var counters = new InputPipelineCounters();

@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly CollectionController _collection;
     private readonly WindowClosePolicy _closePolicy = new();
     private readonly DashboardViewModel? _dashboard;
+    private readonly AppStorageCoordinator? _deviceCoordinator;
     private readonly DeviceAliasEditor _keyboard;
     private readonly DeviceAliasEditor _mouse;
     private readonly KeyboardLayoutModel _keyboardLayout = KeyboardLayoutModel.CreateDefault();
@@ -35,6 +36,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _collection = collection;
         _dashboard = dashboard;
+        _deviceCoordinator = gamepadCoordinator;
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         ViewDateRangePicker.SetRange(today, today, today);
         ViewDateRangePicker.FirstRecordedDate = () => storage?.FirstRecordedDate(TimeZoneInfo.Local.Id);
@@ -300,8 +302,9 @@ public partial class MainWindow : Window
     {
         DeviceChoice[] keyboards = DeviceChoice.For(dashboard.Devices, StorageDeviceKind.Keyboard);
         DeviceChoice[] mice = DeviceChoice.For(dashboard.Devices, StorageDeviceKind.Mouse);
-        _keyboard.UpdateDevices(DeviceChoice.WithTotal("全部键盘", keyboards), dashboard.SelectedKeyboardDeviceId);
-        _mouse.UpdateDevices(DeviceChoice.WithTotal("全部鼠标", mice), dashboard.SelectedMouseDeviceId);
+        IReadOnlySet<Guid> online = _deviceCoordinator?.OnlineKeyboardAndMouseIds() ?? new HashSet<Guid>();
+        _keyboard.UpdateDevices(DeviceChoice.ForStatistics("全部键盘", keyboards, online), dashboard.SelectedKeyboardDeviceId);
+        _mouse.UpdateDevices(DeviceChoice.ForStatistics("全部鼠标", mice, online), dashboard.SelectedMouseDeviceId);
         DataToolsPage.UpdateDevices(keyboards, mice, DeviceChoice.For(dashboard.Devices, StorageDeviceKind.Gamepad));
 
         KeyboardHeatmapPresentation heatmap = KeyboardHeatmapPresentation.Create(_keyboardLayout, dashboard.Heatmap);

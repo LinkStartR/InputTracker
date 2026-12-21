@@ -31,9 +31,8 @@ public partial class GamepadPage
     private void RefreshDevices(AppStorageCoordinator gamepadCoordinator, PortableSettings settings)
     {
         bool consented = settings.GamepadConsentGranted;
-        IReadOnlyDictionary<Guid, string> labels = _storage is null
-            ? new Dictionary<Guid, string>()
-            : GamepadDeviceLabels.Create(_storage.ListDevices());
+        IReadOnlyList<StorageDeviceInfo> catalog = _storage?.ListDevices() ?? [];
+        IReadOnlyDictionary<Guid, string> labels = GamepadDeviceLabels.Create(catalog);
         GamepadDeviceChoice[] devices = gamepadCoordinator.GamepadDevices
             .Select(device =>
             {
@@ -59,8 +58,8 @@ public partial class GamepadPage
         GamepadBrandSelector.IsEnabled = _capture is not null;
         GamepadLayoutSelector.IsEnabled = _capture is not null;
         GamepadDeviceSelector.IsEnabled = consented && !gamepadCoordinator.IsGamepadCalibrating;
-        GamepadDetectDevicesButton.IsEnabled = _capture is not null
-            && GamepadBrandSelector.SelectedItem is string && GamepadLayoutSelector.SelectedItem is not null;
+        GamepadDetectDevicesButton.IsEnabled = _capture is not null && !gamepadCoordinator.IsGamepadCalibrating;
+        GamepadDetectDevicesButton.Content = consented ? "重新检测" : "检测手柄";
         GamepadCheckButtonsButton.IsEnabled = consented && SelectedGamepad is not null;
         GamepadSkipButton.Visibility = consented && gamepadCoordinator.IsGamepadCalibrating
             ? Visibility.Visible : Visibility.Collapsed;
@@ -69,19 +68,46 @@ public partial class GamepadPage
         GamepadSkipButton.Content = gamepadCoordinator.HasGamepadCalibrationCandidate ? "重新操作" : "此键不支持";
         StorageGamepadConfiguration? selectedConfiguration = SelectedGamepad is { } selectedChoice
             ? gamepadCoordinator.GetGamepadConfiguration(selectedChoice.RuntimeId) : null;
+        GamepadProfile? profile = selectedDevice is null ? null : gamepadCoordinator.AutomaticProfile(selectedDevice.RuntimeId);
         GamepadEnableStatsButton.IsEnabled = consented && SelectedGamepad is not null
             && !gamepadCoordinator.IsGamepadCalibrating
-            && (selectedConfiguration is { Bindings.Count: > 0 } || selectedConfiguration is { Enabled: true });
+            && (selectedConfiguration is { Bindings.Count: > 0 } || selectedConfiguration is { Enabled: true } || profile is not null);
 
+        EnableMotionButton.Visibility = selectedDevice is not null && !settings.GamepadMotionEnabled
+            && gamepadCoordinator.IsGamepadEnabled(selectedDevice.RuntimeId) ? Visibility.Visible : Visibility.Collapsed;
+        CalibrateTriggersButton.Visibility = gamepadCoordinator.IsGamepadCalibrating ? Visibility.Collapsed : Visibility.Visible;
+        CalibrateTriggersButton.IsEnabled = GamepadEnableStatsButton.IsEnabled && !gamepadCoordinator.HasEnabledGamepad;
         if (SelectedGamepad is { } gamepad)
+        {
             RenderConnected(gamepadCoordinator, gamepad, settings, selectedConfiguration);
+            bool enabled = gamepadCoordinator.IsGamepadEnabled(gamepad.RuntimeId);
+            string layout = selectedConfiguration is { Bindings.Count: > 0 } ? "已保存布局"
+                : profile is null ? "按键唤醒手柄，未识别时可在高级设置中校准" : $"自动识别 · {profile.Name}";
+            if (selectedConfiguration is { Bindings.Count: > 0 } && profile is not null
+                && profile.AddMissingTriggers(selectedConfiguration.Bindings).Count > selectedConfiguration.Bindings.Count)
+                layout += " · 可自动补齐扳机";
+            if (selectedConfiguration?.Bindings.Where(b => b.AxisDirection.HasValue)
+                .GroupBy(b => (b.UsagePage, b.Usage, b.LinkCollection, b.ElementIndex)).Any(g => g.Count() > 1) == true)
+                layout += " · 共享扳机轴";
+            string? state = gamepadCoordinator.GetGamepadStatus(gamepad.RuntimeId);
+            GamepadEnabledStatusText.Text = state is not (null or "已连接") ? "设备无法读取，请重新连接" : layout + (enabled
+                ? settings.GamepadMotionEnabled ? " · 统计中" : " · 仅按键"
+                : " · 未启用");
+            if (!gamepadCoordinator.IsGamepadCalibrating && (GamepadStatusText.Text.StartsWith("请连接“", StringComparison.Ordinal)
+                || GamepadStatusText.Text.StartsWith("未找到手柄", StringComparison.Ordinal)
+                || GamepadStatusText.Text.StartsWith("按一下手柄", StringComparison.Ordinal)))
+                GamepadStatusText.Text = string.Empty;
+        }
         else
             RenderDisconnected(gamepadCoordinator, settings, labels, devices.Length == 0);
 
-        DeviceChoice[] choices = DeviceChoice.WithTotal("全部手柄",
-            labels.Select(pair => new DeviceChoice(pair.Key, pair.Value, null)));
+        var online = devices.Select(device => device.PersistentDeviceId).OfType<Guid>().ToHashSet();
+        DeviceChoice[] choices = DeviceChoice.ForStatistics("全部手柄",
+            labels.Select(pair => new DeviceChoice(pair.Key, pair.Value, null)), online);
         DeviceChoice.UpdateSelector(GamepadStatsSelector, choices, GamepadStatsSelector.SelectedValue as Guid?);
-        RenderHeatmap(GamepadStatsSelector.SelectedValue as Guid?, labels.Keys);
+        Guid? filter = GamepadStatsSelector.SelectedValue as Guid?;
+        UpdateRename(filter ?? selectedDevice?.PersistentDeviceId, labels, catalog);
+        RenderHeatmap(filter, labels.Keys);
     }
 
     private void RenderDisconnected(AppStorageCoordinator gamepadCoordinator, PortableSettings settings,
@@ -112,10 +138,8 @@ public partial class GamepadPage
     private void RenderConnected(AppStorageCoordinator gamepadCoordinator, GamepadDeviceChoice gamepad,
         PortableSettings settings, StorageGamepadConfiguration? config)
     {
-        string deviceStatus = gamepadCoordinator.GetGamepadStatus(gamepad.RuntimeId) ?? "已连接";
         bool restoredConfiguration = config is { Bindings.Count: > 0, Layout: StorageGamepadLayout.Xbox }
             && settings.GamepadDeviceId == gamepad.PersistentDeviceId;
-        GamepadEnabledStatusText.Text = $"{deviceStatus} · {(config?.Enabled == true ? "统计已启用" : "统计已停用")}";
         bool globallyEnabled = gamepadCoordinator.IsGamepadEnabled(gamepad.RuntimeId);
         GamepadEnableStatsButton.Content = globallyEnabled ? "停用统计" : "启用统计";
         StorageGamepadButton? target = gamepadCoordinator.CurrentCalibrationTarget;
@@ -143,7 +167,7 @@ public partial class GamepadPage
 
     internal static Dictionary<GamepadPhysicalPosition, long> SumByPosition(
         IEnumerable<StorageGamepadButtonPeriodAggregate> rows) =>
-        rows.GroupBy(row => ToPhysicalPosition(row.Button))
+        rows.Where(row => row.Direction < 0).GroupBy(row => ToPhysicalPosition(row.Button))
             .ToDictionary(group => group.Key, group => group.Sum(row => row.PressCount));
 
     private void RenderHeatmap(Guid? deviceId, IEnumerable<Guid> deviceIds)
@@ -154,6 +178,7 @@ public partial class GamepadPage
         {
             StorageGamepadButtonPeriodResult result = _storage.QueryGamepadButtonsRange(
                 _range.InclusiveStartDate, _range.InclusiveEndDate, TimeZoneInfo.Local.Id, deviceId);
+            RenderMovement(result.Aggregates);
             var counts = SumByPosition(result.Aggregates);
             var support = counts.Keys.ToHashSet();
             foreach (Guid id in deviceIds)
@@ -169,6 +194,7 @@ public partial class GamepadPage
         }
         catch (Exception)
         {
+            RenderMovement([]);
             GamepadTotalText.Text = "读取失败";
             GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
             SetGamepadHighlights([], "请刷新后重试");

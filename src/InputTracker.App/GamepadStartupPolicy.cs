@@ -13,9 +13,8 @@ internal static class GamepadStartupPolicy
         ArgumentNullException.ThrowIfNull(devices);
         ArgumentNullException.ThrowIfNull(getConfiguration);
 
-        return settings.GamepadConsentGranted && devices.Any(device =>
-            device.Kind == StorageDeviceKind.Gamepad
-            && getConfiguration(device.DeviceId) is { Bindings.Count: > 0 });
+        // Discovery is separately consented. Starting statistics still requires an enabled configuration.
+        return settings.GamepadConsentGranted;
     }
 
     internal static bool ShouldAutoStart(

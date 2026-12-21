@@ -7,7 +7,7 @@
 - [绿色版使用、数据位置与卸载](portable/README.md)
 - [输入设备身份与隐私边界](input/device-identity-v1.md)
 - Storage：[写入、设备身份与手柄物理按键配置](storage/storage-service-v1.md)、[查询](storage/storage-query-v1.md)、[导出、备份、恢复与删除](storage/export-backup-delete-v2.md)、[App 离线恢复流程](storage/offline-restore-app-design.md)
-- 手柄真实硬件验收步骤见[输入硬件与性能](../tests/Acceptance/Manual/input-core-hardware-runbook.md)；当前界面提供 Xbox 布局，第三方手柄须按实测校准。
+- 手柄真实硬件验收步骤见[输入硬件与性能](../tests/Acceptance/Manual/input-core-hardware-runbook.md)；按 HID 布局识别兼容手柄，统一按 Xbox 物理位置显示，识别有误时可单独校准。
 
 ## 验收
 
@@ -27,7 +27,7 @@
 
 新包准备好后，先检查旧包是否含有 `data/`、`backups/`、设置或其他运行数据，确定数据保留方式，再将不再需要的旧包移入回收站。不要把旧包的运行数据当作可重新构建的二进制清理，也不要把现有包直接用作破坏性验收的测试副本。自动验收生成的 `.tools/verification/` 快照是另一类证据，不计入人工测试包数量。
 
-2026-12-20 当前待测包为 `.tools/publish/InputTracker-Resume-20261220/`，当前实现提交为 `f253a8943ae42666fb08ec184d3247cb5176c2cd`。日期范围的“近一年”从上年同日的次日算到今天，“全部”从当前库、当前时区最早的统计日算到今天。设备页默认合计全部键盘、鼠标或手柄，手柄统计范围独立于校准设备。界面优先使用本机安装的霞鹜文楷。真实锁屏和休眠仍待现场验证。
+2026-12-20 当前待测包为 `.tools/publish/InputTracker-Resume-20261220/`，在 `f253a8943ae42666fb08ec184d3247cb5176c2cd` 基础上已本地更新手柄识别与命名、摇杆和扳机统计，数据库升级至 v8。日期范围的“近一年”从上年同日的次日算到今天，“全部”从当前库、当前时区最早的统计日算到今天。设备页默认合计全部键盘、鼠标或手柄，手柄统计范围独立于校准设备。界面优先使用本机安装的霞鹜文楷。真实锁屏和休眠仍待现场验证。
 
 2026-10-17 当时待测包为 `.tools/publish/teal-ui-20261017-5904427/`，对应实现提交 `59044276b213dd3fdcb1c5496c2cbe6f8882348d`。本包补齐交互审查指出的四项状态缺口：标题栏按钮的禁用态、同意窗与手柄确认窗按钮的禁用态、主题选择按钮显示当前选中主题（此前只靠状态文字提示），以及导航 Tab 的按下反馈（`TabItem` 没有 `IsPressed` 模板属性，故用 `EventTrigger` + `Storyboard` 实现）。新包初始无 `data/`、`backups/` 或设置文件，共 484 个文件，与验收发布目录逐文件 SHA-256 一致，`--self-check` 退出码 0（以 `Start-Process -Wait` 实测）。Portable 自动验收共 520 项通过、0 失败、0 跳过（Acceptance 32、App 213、Input 53、Storage 222），54 个 gate 通过。真实硬件、锁屏/挂起、接收器重连以及完整多分辨率/DPI/主题视觉矩阵仍待现场验收；自动测试不代表硬件通过或正式发布。
 

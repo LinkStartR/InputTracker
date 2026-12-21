@@ -94,7 +94,6 @@ internal sealed class GamepadHidParser : IDisposable
             byte[] copy = report.ToArray();
             Marshal.Copy(copy, 0, reportBuffer, copy.Length);
             byte reportId = report[0];
-            bool parsedControl = false;
             foreach (IGrouping<ushort, ButtonControl> group in _buttons
                          .Where(control => control.ReportId == reportId)
                          .GroupBy(control => control.Id.LinkCollection))
@@ -119,7 +118,6 @@ internal sealed class GamepadHidParser : IDisposable
                         return false;
                     }
 
-                    parsedControl = true;
 
                     var pressed = new HashSet<ushort>();
                     for (int index = 0; index < usageCount; index++)
@@ -155,7 +153,6 @@ internal sealed class GamepadHidParser : IDisposable
                     return false;
                 }
 
-                parsedControl = true;
 
                 if (!TryNormalizeLogicalValue(rawValue, control.BitSize, control.LogicalMinimum, out int logicalValue))
                 {
@@ -169,12 +166,8 @@ internal sealed class GamepadHidParser : IDisposable
                 SetChangedValue(control.Id, value, timestamp, control.LogicalMinimum, control.LogicalMaximum, changes);
             }
 
-            if (!parsedControl)
-            {
-                error = $"HID report ID {reportId} contains no supported button or value controls.";
-            }
-
-            return parsedControl;
+            // A separate report ID can contain only unrelated vendor data.
+            return true;
         }
         finally
         {
@@ -216,7 +209,8 @@ internal sealed class GamepadHidParser : IDisposable
                 ushort maximum = isRange
                     ? unchecked((ushort)Marshal.ReadInt16(item, ButtonCapsUnionOffset + sizeof(ushort)))
                     : minimum;
-                if (page != UsagePageButton || maximum < minimum)
+                if (page != UsagePageButton) continue;
+                if (maximum < minimum)
                 {
                     _unsupportedDescriptor = true;
                     continue;
@@ -266,6 +260,8 @@ internal sealed class GamepadHidParser : IDisposable
                 ushort page = unchecked((ushort)Marshal.ReadInt16(item));
                 byte reportId = Marshal.ReadByte(item, 2);
                 ushort link = unchecked((ushort)Marshal.ReadInt16(item, 6));
+                // Ignore vendor telemetry, battery and sensor arrays on composite HID devices.
+                if (page is not (UsagePageGenericDesktop or 0x02)) continue;
                 bool hasNull = Marshal.ReadByte(item, 16) != 0;
                 ushort bitSize = unchecked((ushort)Marshal.ReadInt16(item, 18));
                 ushort reportCount = unchecked((ushort)Marshal.ReadInt16(item, 20));

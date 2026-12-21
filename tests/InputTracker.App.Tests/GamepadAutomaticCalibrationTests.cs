@@ -171,14 +171,14 @@ public sealed class GamepadAutomaticCalibrationTests
     [Theory]
     [InlineData(0, 255, StorageGamepadAxisDirection.Increasing, 140, 76)]
     [InlineData(255, 0, StorageGamepadAxisDirection.Decreasing, 115, 179)]
-    public void TriggerNeedsRestingConfirmationAndFullRelease(int resting, int pressed,
+    public void TriggerLearnsRestingPointAndRequiresFullRelease(int resting, int pressed,
         StorageGamepadAxisDirection direction, int activation, int release)
     {
         var session = Session(StorageGamepadButton.LeftTrigger, Event(Trigger, resting, 0, true, 0, 255));
         session.Observe(Event(Trigger, pressed, 100, min: 0, max: 255));
         session.Observe(Event(Trigger, resting, 200, min: 0, max: 255));
-        Assert.Null(session.TryComplete(Ticks(250)));
-        Assert.True(session.AwaitingRestingConfirmation);
+        Assert.NotNull(session.TryComplete(Ticks(250)));
+        Assert.False(session.AwaitingRestingConfirmation);
         Assert.True(session.ConfirmRestingPoint());
         session.Observe(Event(Trigger, pressed, 300, min: 0, max: 255));
         session.Observe(Event(Trigger, (resting + pressed) / 2, 400, min: 0, max: 255));
@@ -193,17 +193,17 @@ public sealed class GamepadAutomaticCalibrationTests
     }
 
     [Fact]
-    public void CenteredSharedAxisAndStickAxesCannotBecomeAutomaticTriggers()
+    public void SharedTriggerAxisUsesHalfTravelAndIgnoresStick()
     {
         var stick = new GamepadControlId(0x01, 0x30, 0, 0);
         var session = Session(StorageGamepadButton.LeftTrigger,
             Event(stick, 0, 0, true, 0, 255), Event(Trigger, 128, 0, true, 0, 255));
-        Assert.False(session.ConfirmRestingPoint());
+        Assert.True(session.ConfirmRestingPoint());
         session.Observe(Event(stick, 255, 100, min: 0, max: 255));
         session.Observe(Event(stick, 0, 250, min: 0, max: 255));
         session.Observe(Event(Trigger, 255, 300, min: 0, max: 255));
         session.Observe(Event(Trigger, 128, 450, min: 0, max: 255));
-        Assert.Null(session.TryComplete(Ticks(500)));
+        Assert.Equal(StorageGamepadAxisDirection.Increasing, session.TryComplete(Ticks(500))?.AxisDirection);
     }
 
     [Fact]

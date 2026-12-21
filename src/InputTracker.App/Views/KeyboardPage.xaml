@@ -20,7 +20,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Width="360">
                             <ComboBox x:Name="KeyboardDeviceSelector"
-                                      DisplayMemberPath="DisplayName" SelectedValuePath="DeviceId"
+                                      ItemTemplate="{StaticResource StatisticsDevice}" TextSearch.TextPath="DisplayName" SelectedValuePath="DeviceId"
                                       SelectionChanged="QuerySelection_Changed" />
                             <Expander Margin="0,8,0,0" Header="重命名设备" IsExpanded="False">
                                 <Expander.Style>

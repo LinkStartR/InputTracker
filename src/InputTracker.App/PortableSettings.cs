@@ -9,7 +9,8 @@ internal sealed record PortableSettings(
     bool GamepadConsentGranted = false,
     bool GamepadCaptureEnabled = false,
     Guid? GamepadDeviceId = null,
-    Dictionary<Guid, GamepadBrand>? GamepadBrands = null);
+    Dictionary<Guid, GamepadBrand>? GamepadBrands = null,
+    bool GamepadMotionEnabled = false);
 
 internal enum GamepadBrand
 {
@@ -72,12 +73,13 @@ internal sealed class PortableSettingsStore
     public void SetGamepadConsent(bool granted) => Update(settings => settings with
     {
         GamepadConsentGranted = granted,
+        GamepadMotionEnabled = granted && settings.GamepadMotionEnabled,
         GamepadCaptureEnabled = granted && settings.GamepadCaptureEnabled,
         GamepadDeviceId = granted ? settings.GamepadDeviceId : null,
         GamepadBrands = granted ? settings.GamepadBrands : []
     });
 
-    public void SetGamepadConfiguration(bool enabled, Guid? deviceId = null) => Update(settings =>
+    public void SetGamepadConfiguration(bool enabled, Guid? deviceId = null, bool includeMotion = false) => Update(settings =>
     {
         if (enabled && (!settings.GamepadConsentGranted || deviceId is null || deviceId == Guid.Empty))
         {
@@ -92,6 +94,7 @@ internal sealed class PortableSettingsStore
         return settings with
         {
             GamepadCaptureEnabled = enabled,
+            GamepadMotionEnabled = enabled && includeMotion,
             GamepadDeviceId = deviceId ?? settings.GamepadDeviceId
         };
     });

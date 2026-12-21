@@ -192,7 +192,7 @@ public partial class DataToolsPage : System.Windows.Controls.UserControl
             {
                 StorageDeviceKind.Keyboard => "键盘统计",
                 StorageDeviceKind.Mouse => "鼠标按键统计",
-                _ => "手柄按键统计"
+                _ => "手柄操作（含摇杆推动及累计时长）"
             };
             string deviceName = (selector.SelectedItem as DeviceChoice)?.DisplayName ?? "所选设备";
             MessageBoxResult singleConfirmation = System.Windows.MessageBox.Show(

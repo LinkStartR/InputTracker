@@ -4,6 +4,15 @@ namespace InputTracker;
 
 internal sealed record DeviceChoice(Guid? DeviceId, string DisplayName, string? Alias)
 {
+    public bool IsOnline { get; init; }
+
+    internal static DeviceChoice[] ForStatistics(string label, IEnumerable<DeviceChoice> devices,
+        IReadOnlySet<Guid> online) =>
+        WithTotal(label, devices.Select(device => device with
+        {
+            IsOnline = device.DeviceId is Guid id && online.Contains(id)
+        }).OrderByDescending(device => device.IsOnline));
+
     internal static DeviceChoice[] For(IReadOnlyList<StorageDeviceInfo> devices, StorageDeviceKind kind) =>
         devices.Where(device => device.Kind == kind)
             .Select((device, index) => new DeviceChoice(

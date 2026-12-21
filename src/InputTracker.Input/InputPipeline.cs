@@ -13,7 +13,8 @@ internal enum IngressEventKind : byte
     GamepadBarrier,
     DeviceArrived,
     DeviceRemoved,
-    Boundary
+    Boundary,
+    KeyboardMouseSnapshot
 }
 
 internal readonly record struct InputIngressEvent(
@@ -41,7 +42,8 @@ internal readonly record struct InputIngressEvent(
     RawDeviceKind DeviceKind = RawDeviceKind.Unknown,
     AggregationBoundaryKind BoundaryKind = AggregationBoundaryKind.Paused,
     PauseReason PauseReasons = PauseReason.None,
-    TaskCompletionSource<bool>? Barrier = null);
+    TaskCompletionSource<bool>? Barrier = null,
+    IReadOnlyDictionary<nint, RawDeviceKind>? ConnectedDevices = null);
 
 internal readonly record struct SequencedIngressEvent(long Sequence, InputIngressEvent Input);
 
@@ -228,6 +230,19 @@ internal sealed class InputWorker
     {
         switch (input.Kind)
         {
+            case IngressEventKind.KeyboardMouseSnapshot:
+            {
+                // No removal notifications arrive while paused. Keep unchanged runtime IDs.
+                var connected = input.ConnectedDevices ?? throw new InvalidDataException("Missing device snapshot.");
+                foreach (var device in _devices.RemoveMissingKeyboardsAndMice(connected))
+                {
+                    await WriteAsync(CapturedInput.FromDeviceChange(new DeviceChangeEvent(
+                        DeviceChangeKind.Removed, device, input.Timestamp))).ConfigureAwait(false);
+                }
+                foreach (var (handle, kind) in connected)
+                    await ResolveAsync(handle, kind, input.Timestamp).ConfigureAwait(false);
+                break;
+            }
             case IngressEventKind.DeviceArrived:
             {
                 if (input.DeviceHandle == 0)

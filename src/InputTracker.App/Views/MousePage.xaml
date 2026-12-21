@@ -50,7 +50,7 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1">
                         <ComboBox x:Name="MouseDeviceSelector"
-                                  DisplayMemberPath="DisplayName" SelectedValuePath="DeviceId"
+                                  ItemTemplate="{StaticResource StatisticsDevice}" TextSearch.TextPath="DisplayName" SelectedValuePath="DeviceId"
                                   SelectionChanged="QuerySelection_Changed" />
                         <Expander Margin="0,8,0,0" Header="重命名设备" IsExpanded="False">
                                 <Expander.Style>

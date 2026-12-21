@@ -64,7 +64,7 @@
                         <TextBlock Text="手柄" FontWeight="SemiBold" />
                         <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="13"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
-                                   Text="授权并校准后统计按键次数。" />
+                                   Text="授权后统计按键、摇杆方向及摇杆和扳机时长。" />
                     </StackPanel>
                 </Border>
             </Grid>

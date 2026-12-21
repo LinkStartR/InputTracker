@@ -85,6 +85,18 @@ internal sealed class RawDeviceRegistry
             DeviceIdentityConfidence.RequiresConfirmation);
     }
 
+    internal IEnumerable<InputDeviceDescriptor> RemoveMissingKeyboardsAndMice(
+        IReadOnlyDictionary<nint, RawDeviceKind> connected)
+    {
+        foreach (var (handle, active) in _active.ToArray())
+        {
+            RawDeviceKind kind = active.Descriptor.Kind;
+            if (kind is RawDeviceKind.Keyboard or RawDeviceKind.Mouse &&
+                (!connected.TryGetValue(handle, out var current) || current != kind))
+                yield return Remove(handle, kind);
+        }
+    }
+
     public IReadOnlyList<InputDeviceDescriptor> RemoveKind(RawDeviceKind kind)
     {
         var removed = new List<InputDeviceDescriptor>();

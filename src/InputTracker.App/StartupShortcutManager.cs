@@ -19,6 +19,7 @@ internal interface IStartupShortcutAccess
 internal sealed class StartupShortcutManager
 {
     internal const string OwnedDescription = "InputTracker owned startup shortcut v1";
+    internal const string StartupArgument = "--startup";
     private readonly string _executablePath;
     private readonly string _startupDirectory;
     private readonly IStartupShortcutAccess _shortcutAccess;
@@ -58,12 +59,14 @@ internal sealed class StartupShortcutManager
         EnsureSafeBoundaries();
         if (File.Exists(ShortcutPath))
         {
-            if (IsOwned(ReadExisting())) return;
-            throw new InvalidOperationException("The InputTracker startup shortcut is occupied and will not be overwritten.");
+            StartupShortcutDescriptor current = ReadExisting();
+            if (!IsOwned(current))
+                throw new InvalidOperationException("The InputTracker startup shortcut is occupied and will not be overwritten.");
+            if (current.Arguments == StartupArgument) return;
         }
 
         _shortcutAccess.Create(ShortcutPath, ExpectedDescriptor());
-        if (!File.Exists(ShortcutPath) || !IsOwned(ReadExisting()))
+        if (!File.Exists(ShortcutPath) || !IsOwned(ReadExisting(), allowLegacy: false))
         {
             throw new IOException("The startup shortcut could not be verified after creation.");
         }
@@ -116,16 +119,16 @@ internal sealed class StartupShortcutManager
 
     private StartupShortcutDescriptor ExpectedDescriptor() => new(
         _executablePath,
-        string.Empty,
+        StartupArgument,
         Path.GetDirectoryName(_executablePath)!,
         OwnedDescription);
 
-    private bool IsOwned(StartupShortcutDescriptor value)
+    private bool IsOwned(StartupShortcutDescriptor value, bool allowLegacy = true)
     {
         ArgumentNullException.ThrowIfNull(value);
         StartupShortcutDescriptor expected = ExpectedDescriptor();
         return PathsEqual(value.TargetPath, expected.TargetPath)
-            && string.Equals(value.Arguments, expected.Arguments, StringComparison.Ordinal)
+            && (value.Arguments == expected.Arguments || (allowLegacy && value.Arguments == string.Empty))
             && PathsEqual(value.WorkingDirectory, expected.WorkingDirectory)
             && string.Equals(value.Description, expected.Description, StringComparison.Ordinal);
     }

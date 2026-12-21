@@ -60,7 +60,7 @@ internal static class GamepadDeviceDiscovery
         return handles.ToArray();
     }
 
-    private static bool TryGetDeviceList(out RawInputInterop.NativeRawInputDeviceList[] devices)
+    internal static bool TryGetDeviceList(out RawInputInterop.NativeRawInputDeviceList[] devices)
     {
         devices = [];
         uint count = 0;

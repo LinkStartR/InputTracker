@@ -19,10 +19,15 @@ public sealed class StartupShortcutManagerTests
         Assert.Equal(
             new StartupShortcutDescriptor(
                 Path.GetFullPath(executable),
-                string.Empty,
+                "--startup",
                 Path.GetDirectoryName(Path.GetFullPath(executable))!,
                 StartupShortcutManager.OwnedDescription),
             shortcuts.Read(manager.ShortcutPath));
+
+        shortcuts.Create(manager.ShortcutPath, shortcuts.Read(manager.ShortcutPath) with { Arguments = string.Empty });
+        Assert.True(manager.IsEnabled);
+        manager.Enable();
+        Assert.Equal("--startup", shortcuts.Read(manager.ShortcutPath).Arguments);
 
         manager.Disable();
         manager.Disable();

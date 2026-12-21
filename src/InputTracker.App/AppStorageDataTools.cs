@@ -219,7 +219,7 @@ internal sealed class AppStorageDataToolsController
                 StorageDeletionCapability.ExactMouseButtonDailyAggregates =>
                     $"将删除 {preview.MouseButtonPressCount:N0} 次鼠标按键（{preview.MouseButtonAggregateCount:N0} 条统计），执行前会自动备份。",
                 StorageDeletionCapability.ExactGamepadDailyAggregates =>
-                    $"将删除 {preview.GamepadPressCount:N0} 次手柄按键（{preview.GamepadAggregateCount:N0} 条统计），执行前会自动备份。",
+                    $"将删除 {preview.GamepadPressCount:N0} 次手柄按键及摇杆推动（{preview.GamepadAggregateCount:N0} 条统计，含时长），执行前会自动备份。",
                 _ => "暂时无法确认可删除的记录，数据未更改。"
             };
             var display = new StorageDeletionDisplay(preview, expectedKind, status);

@@ -62,6 +62,29 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
     private StorageGamepadButton? _calibrationTarget;
     private bool _gamepadEnabled;
     private Guid? _enabledGamepadId;
+    private bool _motionEnabled;
+    private readonly Dictionary<RuntimeDeviceId, GamepadFamily> _families = [];
+    private readonly Dictionary<RuntimeDeviceId, GamepadMotion> _motion = [];
+
+    internal GamepadProfile? AutomaticProfile(RuntimeDeviceId runtime)
+    {
+        lock (_gamepadGate)
+            return GamepadProfile.Detect(_families.GetValueOrDefault(runtime),
+                _gamepadLatestEvents.Values.Where(v => v.DeviceId == runtime));
+    }
+
+    private void CompleteMotion(StorageGamepadButton button, int direction, long start, long end)
+    {
+        if (_enabledGamepadId is Guid id)
+            _storage.WriteGamepadPress(new(id, button, end, _calibrationSessionId, direction, start));
+    }
+
+    private void FinishMotion(RuntimeDeviceId runtime, long at)
+    {
+        if (_motion.Remove(runtime, out var motion) && _gamepads.GetValueOrDefault(runtime) == _enabledGamepadId)
+            motion.Finish(at, CompleteMotion);
+    }
+
     private RuntimeDeviceId? _calibrationRuntimeId;
     private (StorageGamepadButton Button, StorageGamepadHidBinding Binding)? _calibrationPending;
     private bool _calibrationInterrupted;
@@ -107,7 +130,12 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             throw new ArgumentException("Runtime and persistent device identifiers must be attributed.");
         }
 
-        _devices[runtimeId] = persistentDeviceId;
+        lock (_gamepadGate) _devices[runtimeId] = persistentDeviceId;
+    }
+
+    internal IReadOnlySet<Guid> OnlineKeyboardAndMouseIds()
+    {
+        lock (_gamepadGate) return _devices.Values.ToHashSet();
     }
 
     public void Resume(PauseReason reason) => _storage.Resume(ToStorageReasons(reason));
@@ -165,6 +193,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         {
             StorageDeviceResolution gamepad = _storage.ObserveGamepad(identity);
             _gamepads[runtimeId] = gamepad.Device.DeviceId;
+            _families[runtimeId] = GamepadProfile.Family(identity.HardwareIds.Append(identity.InterfacePath));
         }
     }
 
@@ -218,19 +247,11 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             case CapturedInputKind.Mouse:
             {
                 MouseRawEvent value = input.Mouse;
-                const MouseButtonChanges downChanges = MouseButtonChanges.LeftDown
-                    | MouseButtonChanges.RightDown
-                    | MouseButtonChanges.MiddleDown
-                    | MouseButtonChanges.X1Down
-                    | MouseButtonChanges.X2Down;
-                MouseButtonChanges pressed = value.ButtonChanges & downChanges;
-                if (pressed != MouseButtonChanges.None)
+                if (value.ButtonChanges != MouseButtonChanges.None || value.VerticalWheelDelta != 0 || value.HorizontalWheelDelta != 0)
                 {
                     _storage.WriteMouseButtons(new StorageMouseButtonTransition(
-                        Resolve(value.DeviceId, StorageDeviceKind.Mouse),
-                        _calibrationSessionId,
-                        value.Timestamp,
-                        (ushort)pressed));
+                        Resolve(value.DeviceId, StorageDeviceKind.Mouse), _calibrationSessionId, value.Timestamp,
+                        (ushort)value.ButtonChanges, value.VerticalWheelDelta, value.HorizontalWheelDelta));
                 }
                 break;
             }
@@ -248,6 +269,9 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                         RuntimeDeviceId removed = input.DeviceChange.Device.RuntimeId;
                         _gamepadDescriptors.Remove(removed);
                         _gamepadStatuses.Remove(removed);
+                        FinishMotion(removed, input.DeviceChange.Timestamp);
+                        _families.Remove(removed);
+                        _gamepadConfigurations.Remove(removed);
                         _gamepads.Remove(removed);
                         ClearGamepadState(removed);
                         if (_calibrationRuntimeId == removed) CancelGamepadCalibration(interrupted: true);
@@ -270,6 +294,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                         GamepadCaptureStatus.Faulted => $"设备故障：{input.GamepadStatus.Error ?? "未知错误"}",
                         _ => "已连接"
                     };
+                    FinishMotion(input.GamepadStatus.DeviceId, input.GamepadStatus.Timestamp);
                     ClearGamepadState(input.GamepadStatus.DeviceId);
                     if (input.GamepadStatus.Status is GamepadCaptureStatus.Unsupported or GamepadCaptureStatus.Faulted
                         && _calibrationRuntimeId == input.GamepadStatus.DeviceId)
@@ -290,6 +315,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                             foreach (RuntimeDeviceId deviceId in _gamepadDescriptors.Keys.ToArray())
                             {
                                 _gamepadCutoffs[deviceId] = input.Boundary.Timestamp;
+                                FinishMotion(deviceId, input.Boundary.Timestamp);
                                 ClearGamepadState(deviceId);
                             }
                             if (_calibrationRuntimeId.HasValue) CancelGamepadCalibration(interrupted: true);
@@ -297,6 +323,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                         else
                         {
                             _gamepadCutoffs[input.Boundary.DeviceId] = input.Boundary.Timestamp;
+                            FinishMotion(input.Boundary.DeviceId, input.Boundary.Timestamp);
                             ClearGamepadState(input.Boundary.DeviceId);
                             if (_calibrationRuntimeId == input.Boundary.DeviceId) CancelGamepadCalibration(interrupted: true);
                         }
@@ -324,6 +351,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         lock (_gamepadGate)
         {
             PortableSettings settings = _settings?.Load() ?? new PortableSettings(2, false);
+            _motionEnabled = enabled && settings.GamepadMotionEnabled;
             _enabledGamepadId = enabled && settings.GamepadConsentGranted && settings.GamepadCaptureEnabled
                 ? settings.GamepadDeviceId : null;
             _gamepadEnabled = enabled;
@@ -359,6 +387,19 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         }
     }
 
+    internal void BeginTriggerCalibration(RuntimeDeviceId runtimeId)
+    {
+        lock (_gamepadGate)
+        {
+            var previous = GetGamepadConfiguration(runtimeId)?.Bindings ?? AutomaticProfile(runtimeId)?.Bindings;
+            if (previous is not { Count: > 0 }) throw new InvalidOperationException("请先检测手柄布局。");
+            BeginGamepadAutomaticCalibration(runtimeId, StorageGamepadButton.LeftTrigger);
+            foreach (var binding in previous)
+                if (binding.Button is not (StorageGamepadButton.LeftTrigger or StorageGamepadButton.RightTrigger))
+                    _calibrationBindings[binding.Button] = (default, binding);
+        }
+    }
+
     internal void BeginGamepadAutomaticCalibration(RuntimeDeviceId runtimeId, StorageGamepadButton button = StorageGamepadButton.South)
     {
         lock (_gamepadGate)
@@ -385,7 +426,9 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             if (_calibrationBindings.Values.Any(existing => existing.Binding.UsagePage == binding.UsagePage
                 && existing.Binding.Usage == binding.Usage && existing.Binding.LinkCollection == binding.LinkCollection
                 && existing.Binding.ElementIndex == binding.ElementIndex
-                && (binding.AxisDirection.HasValue || existing.Binding.ActiveValues.SequenceEqual(binding.ActiveValues))))
+                && (binding.AxisDirection.HasValue
+                    ? binding.AxisDirection == existing.Binding.AxisDirection
+                    : existing.Binding.ActiveValues.SequenceEqual(binding.ActiveValues))))
             {
                 _automaticCalibration.RetryDuplicate(target, now);
                 return;
@@ -487,7 +530,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         }
     }
 
-    internal void SetGamepadEnabled(RuntimeDeviceId runtimeId, bool enabled)
+    internal void SetGamepadEnabled(RuntimeDeviceId runtimeId, bool enabled, bool includeMotion = false)
     {
         lock (_gamepadGate)
         {
@@ -496,26 +539,33 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         if (enabled && _enabledGamepadId is Guid enabledId && enabledId != id)
             throw new InvalidOperationException("请先停用当前手柄，再启用另一只手柄。");
         StorageGamepadConfiguration? configuration = _storage.GetGamepadConfiguration(id);
-        if (configuration is null || configuration.Bindings.Count == 0)
-            throw new InvalidOperationException("请先逐键校准并保存手柄布局。");
-        _storage.SetGamepadConfiguration(id, enabled, configuration.Bindings);
+        IReadOnlyList<StorageGamepadHidBinding>? bindings = configuration?.Bindings;
+        if (enabled && AutomaticProfile(runtimeId) is { } auto)
+        {
+            if (bindings is not { Count: > 0 }) bindings = auto.Bindings;
+            else if (includeMotion) bindings = auto.AddMissingTriggers(bindings);
+        }
+        if (bindings is not { Count: > 0 }) throw new InvalidOperationException("请先校准手柄。");
+        _storage.SetGamepadConfiguration(id, enabled, bindings);
         try
         {
             if (enabled || _enabledGamepadId == id || _enabledGamepadId is null)
-                _settings?.SetGamepadConfiguration(enabled, enabled ? id : null);
+                _settings?.SetGamepadConfiguration(enabled, enabled ? id : null, includeMotion);
         }
         catch
         {
-            _storage.SetGamepadConfiguration(id, configuration.Enabled, configuration.Bindings);
+            _storage.SetGamepadConfiguration(id, configuration?.Enabled == true, configuration?.Bindings ?? bindings);
             throw;
         }
         long cutoff = Stopwatch.GetTimestamp();
+        if (enabled || _enabledGamepadId == id) _motionEnabled = enabled && includeMotion;
+        _motion.Remove(runtimeId);
         if (enabled) _enabledGamepadId = id;
         else if (_enabledGamepadId == id) _enabledGamepadId = null;
         _gamepadCutoffs[runtimeId] = cutoff;
         _gamepadConfigurations.Remove(runtimeId);
         _gamepadEnabled = _enabledGamepadId.HasValue;
-        ClearGamepadState(runtimeId);
+        foreach (var key in _gamepadActive.Keys.Where(k => k.Device == runtimeId).ToArray()) _gamepadActive.Remove(key);
         }
     }
 
@@ -540,7 +590,8 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             if (_automaticCalibration is not null) return _automaticCalibration.ConfirmRestingPoint();
             _triggerRestingPoints.Clear();
             foreach (GamepadControlEvent value in _gamepadLatestEvents.Values.Where(value =>
-                value.DeviceId == runtimeId && value.Control.UsagePage == 0x01
+                value.DeviceId == runtimeId && (value.Control.UsagePage == 1 && value.Control.Usage is >= 0x32 and <= 0x37
+                    || value.Control.UsagePage == 2 && value.Control.Usage is 0xC4 or 0xC5)
                 && value.LogicalMinimum.HasValue && value.LogicalMaximum.HasValue
                 && value.LogicalMinimum != value.LogicalMaximum))
                 _triggerRestingPoints[value.Control] = value;
@@ -559,6 +610,10 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
         if (_calibrationRuntimeId is RuntimeDeviceId calibrationDevice && value.DeviceId != calibrationDevice) return;
         if (_calibrationTarget is StorageGamepadButton target)
         {
+            // PlayStation reports L2/R2 as both a digital button and an analog axis.
+            if (_families.GetValueOrDefault(value.DeviceId) == GamepadFamily.PlayStation
+                && target is StorageGamepadButton.LeftTrigger or StorageGamepadButton.RightTrigger
+                && value.Control.UsagePage == 9 && value.Control.Usage is 7 or 8) return;
             if (_automaticCalibration is not null)
             {
                 if ((!hasPreviousValue || previousValue != value.Value) && _automaticCalibration.AffectsSettling(value))
@@ -571,7 +626,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             {
                 if (!value.LogicalMinimum.HasValue || !value.LogicalMaximum.HasValue
                     || value.LogicalMinimum == value.LogicalMaximum
-                    || value.Control.UsagePage != 0x01
+                    || value.Control.UsagePage is not (1 or 2)
                     || !_triggerRestingConfirmed
                     || !_triggerRestingPoints.TryGetValue(value.Control, out GamepadControlEvent restingPoint)) return;
                 int min = value.LogicalMinimum.Value;
@@ -613,10 +668,21 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
             ?? _storage.GetGamepadConfiguration(deviceId);
         if (configuration is null || !configuration.Enabled) return;
         _gamepadConfigurations[value.DeviceId] = configuration;
-        foreach (StorageGamepadHidBinding binding in configuration.Bindings.Where(binding =>
-            binding.UsagePage == value.Control.UsagePage && binding.Usage == value.Control.Usage
-            && binding.LinkCollection == value.Control.LinkCollection && binding.ElementIndex == value.Control.ElementIndex))
+        GamepadMotion? motion = null;
+        if (_motionEnabled)
         {
+            if (!_motion.TryGetValue(value.DeviceId, out motion))
+                _motion[value.DeviceId] = motion = new GamepadMotion();
+            bool rightOnZ = _families.GetValueOrDefault(value.DeviceId) is GamepadFamily.PlayStation
+                or GamepadFamily.LogitechDirect or GamepadFamily.SwitchPro || configuration.Bindings.Any(b =>
+                    b.AxisDirection.HasValue && (b.UsagePage == 2 || b.UsagePage == 1 && b.Usage is 0x33 or 0x34));
+            motion.ObserveAxis(value, rightOnZ, CompleteMotion);
+        }
+        foreach (StorageGamepadHidBinding binding in configuration.Bindings)
+        {
+            if (binding.UsagePage != value.Control.UsagePage || binding.Usage != value.Control.Usage
+                || binding.LinkCollection != value.Control.LinkCollection || binding.ElementIndex != value.Control.ElementIndex)
+                continue;
             var key = (value.DeviceId, binding.Button);
             bool wasActive = _gamepadActive.GetValueOrDefault(key);
             bool isActive = binding.AxisDirection is null
@@ -625,6 +691,9 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                     ? wasActive ? value.Value > binding.ReleaseThreshold : value.Value >= binding.ActivationThreshold
                     : wasActive ? value.Value < binding.ReleaseThreshold : value.Value <= binding.ActivationThreshold;
             _gamepadActive[key] = isActive;
+            if (!value.IsBaseline && wasActive != isActive &&
+                binding.Button is StorageGamepadButton.LeftTrigger or StorageGamepadButton.RightTrigger)
+                motion?.Trigger(binding.Button, isActive, value.Timestamp, CompleteMotion);
             if (!value.IsBaseline && !wasActive && isActive)
                 _storage.WriteGamepadPress(new StorageGamepadPress(deviceId, binding.Button, value.Timestamp, _calibrationSessionId));
         }
@@ -721,7 +790,7 @@ internal sealed class AppStorageCoordinator : IInputEventSink, IRawDeviceIdentit
                 if (_devices.TryGetValue(value.DeviceId, out Guid mapped))
                 {
                     _storage.RemoveDevice(mapped, value.Timestamp);
-                    _devices.Remove(value.DeviceId);
+                    lock (_gamepadGate) _devices.Remove(value.DeviceId);
                 }
                 break;
             case AggregationBoundaryKind.Stopping:

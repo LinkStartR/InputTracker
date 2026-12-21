@@ -32,7 +32,8 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
 
         bool selfCheck = e.Args.Contains("--self-check", StringComparer.OrdinalIgnoreCase);
         bool holdSmoke = e.Args.Contains("--hold-smoke", StringComparer.OrdinalIgnoreCase);
-        bool nonInteractive = selfCheck || holdSmoke;
+        bool startup = e.Args.Contains(StartupShortcutManager.StartupArgument, StringComparer.OrdinalIgnoreCase);
+        bool nonInteractive = selfCheck || holdSmoke || startup;
 
         _singleInstance = SingleInstanceGuard.TryAcquireForExecutable();
         if (!_singleInstance.IsPrimary)
@@ -64,6 +65,35 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             return;
         }
 
+        using Process process = Process.GetCurrentProcess();
+        bool boosted = startup && TryChangePriority(process, ProcessPriorityClass.Normal, ProcessPriorityClass.AboveNormal);
+        try
+        {
+            await StartApplicationAsync(directory, startup);
+        }
+        finally
+        {
+            if (boosted) TryChangePriority(process, ProcessPriorityClass.AboveNormal, ProcessPriorityClass.Normal);
+        }
+    }
+
+    private static bool TryChangePriority(Process process, ProcessPriorityClass expected, ProcessPriorityClass desired)
+    {
+        try
+        {
+            process.Refresh();
+            if (process.PriorityClass != expected) return false;
+            process.PriorityClass = desired;
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    private async Task StartApplicationAsync(DirectoryProbeResult directory, bool background)
+    {
         bool collectionConsentGranted = false;
         string? consentError = null;
         if (directory.IsWritable)
@@ -71,14 +101,20 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             try
             {
                 _settings = new PortableSettingsStore(AppContext.BaseDirectory);
-                collectionConsentGranted = FirstRunConsent.EnsureGranted(
-                    _settings,
-                    new WpfPortableConsentPrompt());
+                collectionConsentGranted = background
+                    ? _settings.Load().CollectionConsentGranted
+                    : FirstRunConsent.EnsureGranted(_settings, new WpfPortableConsentPrompt());
             }
             catch (Exception error)
             {
                 consentError = error.Message;
             }
+        }
+
+        if (background && !collectionConsentGranted)
+        {
+            Shutdown(3);
+            return;
         }
 
         string? storageStartupError = null;
@@ -160,7 +196,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
             await coordinator.ExecuteAsync(request.Lease);
         };
         MainWindow = window;
-        window.Show();
+        if (!background) window.Show();
 
         if (_capture is not null)
         {
@@ -262,8 +298,7 @@ public partial class App : System.Windows.Application, IAppOfflineRestoreRuntime
 
     private static void ShowWindow(Window window)
     {
-        if (!window.IsLoaded
-            || window.Dispatcher.HasShutdownStarted
+        if (window.Dispatcher.HasShutdownStarted
             || window.Dispatcher.HasShutdownFinished)
         {
             return;

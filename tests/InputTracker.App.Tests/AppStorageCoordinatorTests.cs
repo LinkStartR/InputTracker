@@ -23,6 +23,75 @@ public sealed class AppStorageCoordinatorTests
     }
 
     [Fact]
+    public async Task AutomaticProfileCountsBothTriggerDirectionsAndSettlesMotionOnPause()
+    {
+        using var temporary = new TemporaryDirectory();
+        var settings = new PortableSettingsStore(temporary.Path);
+        settings.GrantCollectionConsent();
+        settings.SetGamepadConsent(true);
+        var writer = new FakeWriter(StorageServiceState.Running);
+        var coordinator = new AppStorageCoordinator(writer, Guid.NewGuid(), settings);
+        RuntimeDeviceId runtime = new(5);
+        const string path = "test-pad";
+        coordinator.ObserveGamepadIdentity(runtime, new StorageDeviceObservation(
+            StorageDeviceKind.Gamepad, path, ["HID_DEVICE"], null, null, false, false, false));
+        await ArriveGamepad(coordinator, runtime, path);
+        foreach (var report in GamepadMotionTests.Standard())
+            await coordinator.WriteAsync(CapturedInput.FromGamepad(report), CancellationToken.None);
+        Assert.Empty(writer.GamepadPresses);
+        coordinator.SetGamepadEnabled(runtime, true, includeMotion: true);
+        long t = System.Diagnostics.Stopwatch.GetTimestamp() + 10;
+        async Task Axis(ushort usage, int value, long time) =>
+            await coordinator.WriteAsync(CapturedInput.FromGamepad(new(runtime, new(1, usage, 3, 0),
+                value, t + time, false, 0, 255)), CancellationToken.None);
+        await Axis(0x32, 240, 1);
+        await Axis(0x32, 220, 2);
+        await Axis(0x32, 128, 3);
+        await Axis(0x32, 0, 4);
+        await Axis(0x30, 255, 5);
+        await coordinator.WriteAsync(CapturedInput.FromBoundary(new(AggregationBoundaryKind.Paused,
+            RuntimeDeviceId.Unattributed, PauseReason.User, t + 8)), CancellationToken.None);
+        var rows = writer.GamepadPresses;
+        Assert.Equal(5, rows.Count);
+        Assert.Equal(2, rows.Count(p => p.StartedAt is null));
+        Assert.Equal(t + 1, rows.Single(p => p.Button == StorageGamepadButton.LeftTrigger && p.StartedAt.HasValue).StartedAt);
+        Assert.Equal(t + 4, rows.Single(p => p.Button == StorageGamepadButton.RightTrigger && p.StartedAt.HasValue).StartedAt);
+        Assert.Equal(2, rows.Single(p => p.Button == StorageGamepadButton.LeftThumb).Direction);
+    }
+
+    [Fact]
+    public async Task TriggerOnlyCalibrationKeepsOtherButtonsAndAcceptsOppositeSharedAxisDirections()
+    {
+        using var temporary = new TemporaryDirectory();
+        var settings = new PortableSettingsStore(temporary.Path);
+        settings.GrantCollectionConsent();
+        settings.SetGamepadConsent(true);
+        var writer = new FakeWriter(StorageServiceState.Running);
+        var coordinator = new AppStorageCoordinator(writer, Guid.NewGuid(), settings);
+        RuntimeDeviceId runtime = new(5);
+        coordinator.ObserveGamepadIdentity(runtime, new StorageDeviceObservation(
+            StorageDeviceKind.Gamepad, "pad", ["HID_DEVICE"], null, null, false, false, false));
+        await ArriveGamepad(coordinator, runtime, "pad");
+        foreach (var report in GamepadMotionTests.Standard())
+            await coordinator.WriteAsync(CapturedInput.FromGamepad(report), CancellationToken.None);
+        coordinator.BeginTriggerCalibration(runtime);
+        Assert.Equal(14, coordinator.GamepadCalibrationBindings.Count);
+        long t = System.Diagnostics.Stopwatch.GetTimestamp();
+        long step = System.Diagnostics.Stopwatch.Frequency / 10;
+        foreach (int peak in new[] { 225, 30 })
+        {
+            foreach (int n in new[] { peak, 128 })
+                await coordinator.WriteAsync(CapturedInput.FromGamepad(new(runtime, new(1, 0x32, 3, 0),
+                    n, t += step, false, 0, 255)), CancellationToken.None);
+            coordinator.UpdateGamepadAutomaticCalibration(t += step);
+        }
+        Assert.Null(coordinator.CurrentCalibrationTarget);
+        Assert.Equal(16, coordinator.GamepadCalibrationBindings.Count);
+        Assert.Equal(StorageGamepadAxisDirection.Decreasing,
+            coordinator.GamepadCalibrationBindings[StorageGamepadButton.RightTrigger].AxisDirection);
+    }
+
+    [Fact]
     public void StorageMustBeRunningBeforeInputStarts()
     {
         var store = new FakeWriter(StorageServiceState.Created);
@@ -59,7 +128,7 @@ public sealed class AppStorageCoordinatorTests
     }
 
     [Fact]
-    public async Task PureMovementAndWheelDoNotReachStorage()
+    public async Task OnlyWheelAndButtonsReachStorageWithoutCoordinates()
     {
         var store = new FakeWriter(StorageServiceState.Running);
         var coordinator = new AppStorageCoordinator(store, Guid.NewGuid());
@@ -67,9 +136,13 @@ public sealed class AppStorageCoordinatorTests
 
         await coordinator.WriteAsync(CapturedInput.FromMouse(new MouseRawEvent(
             new RuntimeDeviceId(10), 300, -200, MouseMotionKind.Relative, false,
-            MouseButtonChanges.None, 120, -120, 21)), CancellationToken.None);
-
+            MouseButtonChanges.None, 0, 0, 20)), CancellationToken.None);
         Assert.Null(store.Mouse);
+        await coordinator.WriteAsync(CapturedInput.FromMouse(new MouseRawEvent(
+            new RuntimeDeviceId(10), 300, -200, MouseMotionKind.Relative, false,
+            MouseButtonChanges.None, 120, -120, 21)), CancellationToken.None);
+        Assert.Equal(120, store.Mouse!.Value.VerticalWheelDelta);
+        Assert.Equal(-120, store.Mouse.Value.HorizontalWheelDelta);
     }
 
     [Fact]
@@ -91,7 +164,8 @@ public sealed class AppStorageCoordinatorTests
 
         Assert.Equal(new StorageKeyboardTransition(device, 0x1d, true, false, false, 30, calibration), store.Keyboard);
         Assert.Equal(new StorageMouseButtonTransition(
-            device, calibration, 31, (ushort)MouseButtonChanges.LeftDown), store.Mouse);
+            device, calibration, 31, (ushort)(MouseButtonChanges.LeftDown | MouseButtonChanges.X2Up),
+            short.MinValue, short.MaxValue), store.Mouse);
     }
 
     [Fact]
@@ -152,6 +226,7 @@ public sealed class AppStorageCoordinatorTests
         RuntimeDeviceId runtime = new(77);
         Guid first = Guid.NewGuid();
         coordinator.MapRuntimeDevice(runtime, first);
+        Assert.Contains(first, coordinator.OnlineKeyboardAndMouseIds());
 
         await coordinator.WriteAsync(CapturedInput.FromBoundary(new AggregationBoundaryEvent(
             AggregationBoundaryKind.DeviceRemoved, runtime, PauseReason.None, 5)), CancellationToken.None);
@@ -159,6 +234,7 @@ public sealed class AppStorageCoordinatorTests
             AggregationBoundaryKind.DeviceRemoved, runtime, PauseReason.None, 6)), CancellationToken.None);
         Guid second = Guid.NewGuid();
         coordinator.MapRuntimeDevice(runtime, second);
+        Assert.Equal(second, Assert.Single(coordinator.OnlineKeyboardAndMouseIds()));
         await coordinator.WriteAsync(CapturedInput.FromMouse(new MouseRawEvent(
             runtime, 1, 1, MouseMotionKind.Relative, false, MouseButtonChanges.LeftDown, 0, 0, 7)), CancellationToken.None);
 

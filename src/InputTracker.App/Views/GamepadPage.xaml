@@ -9,35 +9,62 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="2,2,6,16">
             <Border Margin="0" Padding="14" Style="{StaticResource CompactCardStyle}">
-                <WrapPanel VerticalAlignment="Center">
-                    <StackPanel Width="300" Margin="0,0,12,8">
-                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="当前手柄" />
-                        <Grid Margin="0,6,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox x:Name="GamepadDeviceSelector"
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="当前手柄" />
+                            <ComboBox x:Name="GamepadDeviceSelector" Margin="0,6,0,0"
                                       DisplayMemberPath="DisplayName" SelectedValuePath="RuntimeId"
                                       IsEnabled="False" />
-                            <Button x:Name="GamepadDetectDevicesButton" Grid.Column="1"
-                                    MinWidth="84" Margin="6,0,0,0" Content="检测设备"
-                                    IsEnabled="False" />
-                        </Grid>
-                        <TextBlock x:Name="GamepadEnabledStatusText" Text="尚未开始统计" Margin="0,5,0,0"
-                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    </StackPanel>
-                    <StackPanel Width="176" Margin="0,0,12,8">
-                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="品牌" />
-                        <ComboBox x:Name="GamepadBrandSelector" Margin="0,6,0,0"
-                                  Text="选择品牌" IsEnabled="False" />
-                    </StackPanel>
-                    <StackPanel Width="176" Margin="0,0,0,8">
-                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="按键布局" />
-                        <ComboBox x:Name="GamepadLayoutSelector" Margin="0,6,0,0"
-                                  Text="Xbox 布局" IsEnabled="False" />
-                    </StackPanel>
-                </WrapPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button x:Name="GamepadDetectDevicesButton" Margin="12,0,0,0" Content="检测手柄" IsEnabled="False" />
+                            <Button x:Name="EnableMotionButton" Margin="8,0,0,0" Visibility="Collapsed"
+                                    Content="开启摇杆与扳机" Click="GamepadEnableStatsButton_Click" />
+                            <Button x:Name="GamepadEnableStatsButton" Margin="8,0,0,0" Style="{StaticResource PrimaryButtonStyle}"
+                                    Content="启用统计" IsEnabled="False" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="GamepadEnabledStatusText" Text="尚未连接" Margin="0,8,0,0"
+                               FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <TextBlock x:Name="GamepadStatusText" TextWrapping="Wrap" FontSize="13"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <Expander x:Name="GamepadAdvanced" Header="高级设置 · 按键校准" Margin="0,8,0,0">
+                        <StackPanel Margin="0,8,0,0">
+                            <WrapPanel>
+                                <StackPanel Width="176" Margin="0,0,12,8">
+                                    <TextBlock Style="{StaticResource CardTitleStyle}" Text="品牌" />
+                                    <ComboBox x:Name="GamepadBrandSelector" Margin="0,6,0,0"
+                                              Text="选择品牌" IsEnabled="False" />
+                                </StackPanel>
+                                <StackPanel Width="176" Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource CardTitleStyle}" Text="按键布局" />
+                                    <ComboBox x:Name="GamepadLayoutSelector" Margin="0,6,0,0"
+                                              Text="Xbox 布局" IsEnabled="False" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock x:Name="GamepadCalibrationStatusText" Text="尚未校准" TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,6,0,0" VerticalAlignment="Center">
+                                <Button x:Name="GamepadCheckButtonsButton"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        MinWidth="112" Margin="0,0,8,0" Content="检查按键"
+                                        IsEnabled="False" />
+                                <Button x:Name="CalibrateTriggersButton" Content="只校准 LT / RT" Margin="0,0,8,0"
+                                        Click="GamepadCheckButtonsButton_Click" IsEnabled="False" />
+                                <Button x:Name="GamepadSkipButton" MinWidth="96"
+                                        Content="此键不支持" Visibility="Collapsed" IsEnabled="False" />
+                                <Button x:Name="GamepadManualCalibrationButton"
+                                        Style="{StaticResource SoftButtonStyle}"
+                                        MinWidth="132" Margin="8,0,0,0"
+                                        Content="手动确认当前键" Visibility="Collapsed" IsEnabled="False" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
             </Border>
 
             <Border Margin="0,12,0,0" Padding="16" Style="{StaticResource CardStyle}">
@@ -49,18 +76,28 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitleStyle}" Text="手柄热力图" />
-                            <TextBlock Margin="0,4,0,0" Text="仅统计按键，不计摇杆移动和扳机行程。"
+                            <TextBlock Margin="0,4,0,0" Text="按键次数、摇杆方向和扳机时长"
                                        FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                             <TextBlock x:Name="GamepadTotalText" VerticalAlignment="Center" Margin="12,0" />
                             <ComboBox x:Name="GamepadStatsSelector" Width="170" VerticalAlignment="Center"
-                                      DisplayMemberPath="DisplayName" SelectedValuePath="DeviceId"
+                                      ItemTemplate="{StaticResource StatisticsDevice}" TextSearch.TextPath="DisplayName" SelectedValuePath="DeviceId"
                                       AutomationProperties.Name="手柄统计范围" />
                         </StackPanel>
                     </Grid>
 
+                    <Expander x:Name="GamepadRename" Header="重命名手柄" Visibility="Collapsed" Margin="0,8,0,0">
+                        <StackPanel>
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBox x:Name="GamepadAlias" Width="260" MaxLength="128" AutomationProperties.Name="手柄名称" />
+                                <Button Content="保存" Margin="8,0,0,0" Click="SaveAlias_Click" />
+                                <Button Content="恢复默认" Margin="8,0,0,0" Click="ClearAlias_Click" />
+                            </WrapPanel>
+                            <TextBlock x:Name="AliasFeedback" FontSize="12" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Expander>
                     <Grid Margin="0,12,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -183,34 +220,21 @@
                         </Border>
                     </Grid>
 
-                    <Grid Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Name="GamepadStatusText" Text="请选择品牌和按键布局。"
-                                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock x:Name="GamepadCalibrationStatusText" Margin="0,4,0,0"
-                                       Text="尚未校准" TextWrapping="Wrap" FontSize="12"
-                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <UniformGrid Columns="2" Margin="0,16,0,0">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock x:Name="LeftMotionText" FontWeight="SemiBold" Text="左摇杆" />
+                            <UniformGrid x:Name="LeftCompass" Rows="3" Columns="3" Margin="0,8,0,0" />
+                            <TextBlock x:Name="LeftTriggerText" Margin="0,8,0,0" Text="LT" />
                         </StackPanel>
-                        <WrapPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <Button x:Name="GamepadCheckButtonsButton"
-                                    Style="{StaticResource PrimaryButtonStyle}"
-                                    MinWidth="112" Margin="0,0,8,0" Content="检查按键"
-                                    IsEnabled="False" />
-                            <Button x:Name="GamepadEnableStatsButton" MinWidth="100"
-                                    Margin="0,0,8,0" Content="启用统计" IsEnabled="False" />
-                            <Button x:Name="GamepadSkipButton" MinWidth="96"
-                                    Content="此键不支持" Visibility="Collapsed" IsEnabled="False" />
-                            <Button x:Name="GamepadManualCalibrationButton"
-                                    Style="{StaticResource SoftButtonStyle}"
-                                    MinWidth="132" Margin="8,0,0,0"
-                                    Content="手动确认当前键" Visibility="Collapsed" IsEnabled="False" />
-                        </WrapPanel>
-                    </Grid>
+                        <StackPanel Margin="8,0,0,0">
+                            <TextBlock x:Name="RightMotionText" FontWeight="SemiBold" Text="右摇杆" />
+                            <UniformGrid x:Name="RightCompass" Rows="3" Columns="3" Margin="0,8,0,0" />
+                            <TextBlock x:Name="RightTriggerText" Margin="0,8,0,0" Text="RT" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock Text="摇杆回中计一次，方向取偏移最大处。L3 和 R3 单独统计。"
+                               Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
                 </StackPanel>
             </Border>
         </StackPanel>

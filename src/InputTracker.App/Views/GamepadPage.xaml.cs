@@ -26,6 +26,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
     {
         InitializeComponent();
         GamepadHeatmapItems.ItemsSource = GamepadLayoutModel.CreateXboxLayout();
+        RenderMovement([]);
     }
 
     internal void Configure(AppStorageCoordinator? gamepadCoordinator, IInputCaptureControl? capture,
@@ -47,7 +48,12 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
         GamepadSkipButton.Click += GamepadSkipButton_Click;
         GamepadManualCalibrationButton.Click += GamepadManualCalibrationButton_Click;
         GamepadEnableStatsButton.Click += GamepadEnableStatsButton_Click;
-        GamepadStatsSelector.SelectionChanged += (_, _) => RefreshGamepadUi();
+        GamepadStatsSelector.SelectionChanged += (_, _) =>
+        {
+            if (_updatingGamepadUi) return;
+            GamepadRename.IsExpanded = false;
+            RefreshGamepadUi();
+        };
         GamepadDeviceSelector.SelectionChanged += GamepadDeviceSelector_SelectionChanged;
         GamepadBrandSelector.SelectionChanged += GamepadBrandSelector_SelectionChanged;
         GamepadLayoutSelector.SelectionChanged += (_, _) => RefreshGamepadUi();
@@ -77,11 +83,6 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
     private async void GamepadDetectDevicesButton_Click(object sender, RoutedEventArgs e)
     {
         if (_settings is null || _capture is null || _gamepadCoordinator is null) return;
-        if (GamepadBrandSelector.SelectedItem is not string || GamepadLayoutSelector.SelectedItem is null)
-        {
-            GamepadStatusText.Text = "请先选择品牌和 Xbox 布局，再检测设备。";
-            return;
-        }
         try
         {
             PortableSettings settings = _settings.Load();
@@ -89,7 +90,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
             {
                 bool consent = new GamepadConfirmationWindow(
                     "允许检测手柄按键吗？",
-                    "读取手柄按键用于校准。开启统计前会再次询问。\n\n设备标识、校准和统计保存在本机数据文件中。不会记录摇杆移动或扳机行程。",
+                    "检测按键和摇杆布局，开启统计前会再次询问。\n\n设备标识、配置和统计只保存在本机数据文件中。不保存摇杆轨迹或扳机行程。",
                     "同意并继续",
                     "暂不授权") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!consent) return;
@@ -98,7 +99,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
 
             _gamepadCoordinator.SetGamepadCaptureEnabled(true);
             await _capture.SetGamepadCaptureEnabledAsync(true);
-            GamepadStatusText.Text = "按键唤醒手柄，选中设备后校准。保存前不计数。";
+            GamepadStatusText.Text = "按一下手柄按键，松开后等待识别。";
             RefreshGamepadUi();
         }
         catch (Exception error)
@@ -203,17 +204,20 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
                 StorageGamepadConfiguration? previous = _gamepadCoordinator.GetGamepadConfiguration(device.RuntimeId);
                 if (_gamepadCoordinator.HasEnabledGamepad || previous?.Enabled == true)
                     throw new InvalidOperationException("请先停用当前统计，再重新检测手柄按键。");
-                if (GamepadLayoutSelector.SelectedItem is null)
-                    throw new InvalidOperationException("请先选择 Xbox 布局。");
-                if ((previous is null || previous.Bindings.Count == 0) && SelectedGamepadBrand is null)
-                    throw new InvalidOperationException("首次检测前请先选择品牌。");
+                bool triggersOnly = sender == CalibrateTriggersButton;
                 bool start = new GamepadConfirmationWindow(
-                    "自动检测手柄按键",
-                    "按提示逐个按下并松开按键。没有的键可以跳过，扳机可能需要确认松开位置。\n\n校准期间不计数，最后一起保存。",
+                    triggersOnly ? "只校准 LT / RT" : "自动检测手柄按键",
+                    triggersOnly ? "先松开两个扳机，再按提示依次按下并松开。保存后替换两个扳机的设置，其他按键不变。"
+                        : "按提示逐个按下并松开按键。没有的键可以跳过。\n\n校准期间不计数，最后一起保存。",
                     "开始检测",
                     "稍后再说") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!start) return;
-                _gamepadCoordinator.BeginGamepadAutomaticCalibration(device.RuntimeId);
+                if (triggersOnly) _gamepadCoordinator.BeginTriggerCalibration(device.RuntimeId);
+                else _gamepadCoordinator.BeginGamepadAutomaticCalibration(device.RuntimeId);
+                CalibrateTriggersButton.Visibility = Visibility.Collapsed;
+                GamepadEnableStatsButton.IsEnabled = false;
+                GamepadDetectDevicesButton.IsEnabled = false;
+                GamepadDeviceSelector.IsEnabled = false;
                 _gamepadCalibrationRuntimeId = device.RuntimeId;
                 _gamepadCalibrationRefreshTimer.Start();
                 GamepadStatusText.Text = "按下并松开提示的按键，识别后会自动进入下一项。";
@@ -248,28 +252,35 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
     {
         if (_gamepadCoordinator is null || _capture is null || _settings is null || SelectedGamepad is not { } device) return;
         bool configurationChanged = false;
-        StorageGamepadConfiguration? previous = _gamepadCoordinator.GetGamepadConfiguration(device.RuntimeId);
+        bool priorMotion = false;
+        StorageGamepadConfiguration? previous = null;
         try
         {
-            bool enable = !_gamepadCoordinator.IsGamepadEnabled(device.RuntimeId);
+            priorMotion = _settings.Load().GamepadMotionEnabled;
+            previous = _gamepadCoordinator.GetGamepadConfiguration(device.RuntimeId);
+            bool enable = sender == EnableMotionButton || !_gamepadCoordinator.IsGamepadEnabled(device.RuntimeId);
             if (enable)
             {
-                if (_gamepadCoordinator.IsGamepadCalibrating || previous is null || previous.Bindings.Count == 0)
+                if (_gamepadCoordinator.IsGamepadCalibrating || (previous is not { Bindings.Count: > 0 } && _gamepadCoordinator.AutomaticProfile(device.RuntimeId) is null))
                     throw new InvalidOperationException("请先校准并保存至少一个按键。");
-                string brand = GamepadBrandSelector.SelectedItem as string ?? "品牌未记录";
+                var profile = _gamepadCoordinator.AutomaticProfile(device.RuntimeId);
+                string layout = previous is { Bindings.Count: > 0 } ? "已保存布局" : profile?.Name ?? "自动识别";
+                if (previous is { Bindings.Count: > 0 } && profile is not null
+                    && profile.AddMissingTriggers(previous.Bindings).Count > previous.Bindings.Count)
+                    layout += "，自动补齐缺失的扳机";
                 bool final = new GamepadConfirmationWindow(
                     "启用手柄统计？",
-                    $"“{device.DisplayName}”（{brand}，Xbox 布局）只统计已校准的按键。次数保存在本机，可随时停用。",
+                    $"“{device.DisplayName}” · {layout}\n\n在本机统计按键次数、摇杆推动次数与方向、摇杆和扳机时长。不保存移动轨迹，可随时停用。",
                     "启用统计",
                     "暂不开启") { Owner = Window.GetWindow(this) }.ShowDialog() == true;
                 if (!final) return;
             }
-            _gamepadCoordinator.SetGamepadEnabled(device.RuntimeId, enable);
+            _gamepadCoordinator.SetGamepadEnabled(device.RuntimeId, enable, includeMotion: enable);
             configurationChanged = true;
             if (enable) SaveSelectedGamepadBrand(device);
             bool captureEnabled = _settings.Load().GamepadConsentGranted;
             await _capture.SetGamepadCaptureEnabledAsync(captureEnabled);
-            GamepadStatusText.Text = enable ? "手柄统计已启用。" : "手柄统计已停用。";
+            GamepadStatusText.Text = string.Empty;
             RefreshGamepadUi();
         }
         catch (Exception error)
@@ -278,7 +289,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
             {
                 try
                 {
-                    _gamepadCoordinator.SetGamepadEnabled(device.RuntimeId, previous?.Enabled == true);
+                    _gamepadCoordinator.SetGamepadEnabled(device.RuntimeId, previous?.Enabled == true, priorMotion);
                     await _capture.SetGamepadCaptureEnabledAsync(_settings.Load().GamepadConsentGranted);
                 }
                 catch { }
@@ -301,6 +312,7 @@ public partial class GamepadPage : System.Windows.Controls.UserControl
             GamepadStatusText.Text = "所选手柄已变化，未保存的校准已取消。";
         }
         _userSelectedGamepadThisRun = true;
+        GamepadStatusText.Text = string.Empty;
         RestoreRememberedGamepadPreferences(SelectedGamepad?.PersistentDeviceId, keepPendingBrand: true);
         RefreshGamepadUi();
     }

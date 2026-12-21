@@ -583,6 +583,21 @@ internal sealed class RawInputMessageWindow : IRawInputHost
 
         Volatile.Write(ref _registered, 1);
         _onRegistrationChanged(true);
+        // Include idle devices before their first input, also after resuming registration.
+        if (GamepadDeviceDiscovery.TryGetDeviceList(out var connected))
+        {
+            var snapshot = new Dictionary<nint, RawDeviceKind>();
+            foreach (var device in connected)
+            {
+                if (device.DeviceHandle == 0 ||
+                    device.Type is not (RawInputInterop.RimTypeKeyboard or RawInputInterop.RimTypeMouse)) continue;
+                snapshot[device.DeviceHandle] = device.Type == RawInputInterop.RimTypeKeyboard
+                    ? RawDeviceKind.Keyboard : RawDeviceKind.Mouse;
+            }
+            if (!_queue.TryWrite(new InputIngressEvent(IngressEventKind.KeyboardMouseSnapshot,
+                    0, Stopwatch.GetTimestamp(), ConnectedDevices: snapshot)))
+                throw new InvalidOperationException("Raw Input queue capacity exceeded during device discovery.");
+        }
         if (_gamepadCaptureEnabled)
         {
             try

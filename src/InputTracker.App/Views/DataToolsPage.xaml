@@ -49,7 +49,7 @@
                                       Margin="0,6,0,0">
                                 <ComboBoxItem Content="键盘统计" Tag="Keyboard" IsSelected="True" />
                                 <ComboBoxItem Content="鼠标按键统计" Tag="Mouse" />
-                                <ComboBoxItem Content="手柄按键统计" Tag="Gamepad" />
+                                <ComboBoxItem Content="手柄按键与摇杆" Tag="Gamepad" />
                                 <ComboBoxItem Content="键盘和鼠标" Tag="All" />
                             </ComboBox>
                             <TextBlock Margin="0,6,0,10"

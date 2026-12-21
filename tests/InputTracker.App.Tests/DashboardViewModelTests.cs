@@ -5,6 +5,21 @@ using InputTracker.Storage;
 public sealed class DashboardViewModelTests
 {
     [Fact]
+    public void StatisticsKeepOfflineHistoryAndNamesAsDevicesReconnect()
+    {
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid();
+        DeviceChoice[] devices = [new(a, "键盘1", null), new(b, "常用", "常用"), new(c, "键盘3", null)];
+        DeviceChoice[] choices = DeviceChoice.ForStatistics("全部键盘", devices, new HashSet<Guid> { c, b });
+        Assert.Null(choices[0].DeviceId);
+        Assert.Equal(new Guid?[] { b, c, a }, choices.Skip(1).Select(item => item.DeviceId));
+        Assert.Equal(new[] { true, true, false }, choices.Skip(1).Select(item => item.IsOnline));
+        Assert.Equal("常用", choices[1].Alias);
+        Assert.Equal("键盘1", choices[3].DisplayName);
+        Assert.Equal(devices, DeviceChoice.ForStatistics("全部键盘", devices, new HashSet<Guid>()).Skip(1));
+        Assert.Equal(a, DeviceChoice.ForStatistics("全部键盘", devices, new HashSet<Guid> { a })[1].DeviceId);
+    }
+
+    [Fact]
     public async Task DefaultScopeRequestsAllDevicesWithoutChangingSingleDeviceChoices()
     {
         var source = new FakeDashboardDataSource(Guid.NewGuid(), Guid.NewGuid());
