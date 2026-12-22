@@ -153,15 +153,19 @@
                     <StackPanel>
                         <StackPanel>
                             <TextBlock Text="常用按键" FontSize="17" FontWeight="Medium" />
-                            <ItemsControl x:Name="KeyboardRanking" Margin="0,8,0,0" Tag="{DynamicResource AccentBrush}"
-                                          ItemTemplate="{StaticResource RankRow}" />
-                            <TextBlock x:Name="KeyboardEmpty" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <Grid Margin="0,8,0,0" MinHeight="125">
+                                <ItemsControl x:Name="KeyboardRanking" Tag="{DynamicResource AccentBrush}"
+                                              ItemTemplate="{StaticResource RankRow}" />
+                                <TextBlock x:Name="KeyboardEmpty" VerticalAlignment="Top" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </Grid>
                         </StackPanel>
                         <StackPanel Margin="0,16,0,0">
                             <TextBlock Text="鼠标按键" FontSize="17" FontWeight="Medium" />
-                            <ItemsControl x:Name="MouseRanking" Margin="0,8,0,0" Tag="{DynamicResource MouseAccentBrush}"
-                                          ItemTemplate="{StaticResource RankRow}" />
-                            <TextBlock x:Name="MouseEmpty" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <Grid Margin="0,8,0,0" MinHeight="125">
+                                <ItemsControl x:Name="MouseRanking" Tag="{DynamicResource MouseAccentBrush}"
+                                              ItemTemplate="{StaticResource RankRow}" />
+                                <TextBlock x:Name="MouseEmpty" VerticalAlignment="Top" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </Grid>
                         </StackPanel>
                     </StackPanel>
                 </Border>

@@ -500,6 +500,21 @@ public sealed class UiPresentationTests
     }
 
     [Fact]
+    public void OverviewEmptyStatesShareTheSpaceReservedForFiveRankingRows()
+    {
+        var overview = LoadXaml("Views/OverviewPage.xaml").Root!;
+        var row = overview.Descendants().Single(element => element.Name.LocalName == "DataTemplate"
+            && element.Attributes().Any(attribute => attribute.Value == "RankRow")).Elements().Single();
+        foreach (string kind in new[] { "Keyboard", "Mouse" })
+        {
+            var area = FindNamedElement(overview, kind + "Ranking").Parent!;
+            Assert.Equal("Grid", area.Name.LocalName);
+            Assert.Same(area, FindNamedElement(overview, kind + "Empty").Parent);
+            Assert.Equal(5 * (int)row.Attribute("Height")!, (int)area.Attribute("MinHeight")!);
+        }
+    }
+
+    [Fact]
     public void OverviewHasCompactDeviceSelectorsAndGamepadCount()
     {
         var overview = LoadXaml("Views/OverviewPage.xaml").Root!;
