@@ -29,10 +29,16 @@ internal static class RawInputParser
         long timestamp,
         out InputIngressEvent input)
     {
-        if (makeCode is 0 or KeyboardOverrun)
+        if (makeCode == 0)
         {
             input = default;
             return false;
+        }
+
+        if (makeCode == KeyboardOverrun)
+        {
+            input = new InputIngressEvent(IngressEventKind.KeyboardOverrun, handle, timestamp);
+            return true;
         }
 
         PhysicalKeyPrefix prefix = (flags & KeyE1) != 0

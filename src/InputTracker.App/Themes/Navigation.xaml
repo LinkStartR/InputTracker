@@ -1,0 +1,114 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:InputTracker">
+    <Style x:Key="NavigationTabItemStyle" TargetType="TabItem">
+        <Setter Property="Width" Value="74" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Border x:Name="NavigationChrome"
+                            Background="Transparent"
+                            CornerRadius="8"
+                            Cursor="Hand">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="NavigationGlyph" Text="&#xE80F;" HorizontalAlignment="Center"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SidebarMutedTextBrush}" />
+                            <ContentPresenter x:Name="NavigationLabel" TextElement.FontSize="14" HorizontalAlignment="Center" Margin="6,0,0,0"
+                                              TextElement.Foreground="{DynamicResource SidebarMutedTextBrush}"
+                                              ContentSource="Header" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="NavigationChrome" Property="Background" Value="{DynamicResource NavigationSurface}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="NavigationChrome" Property="Background" Value="{DynamicResource SidebarSelectionBrush}" />
+                            <Setter TargetName="NavigationGlyph" Property="Foreground" Value="{DynamicResource SidebarTextBrush}" />
+                            <Setter TargetName="NavigationLabel" Property="TextElement.Foreground" Value="{DynamicResource SidebarTextBrush}" />
+                            <Setter TargetName="NavigationLabel" Property="TextElement.FontWeight" Value="SemiBold" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="KeyboardHeatmap"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE765;" /></Trigger>
+                        <Trigger Property="Tag" Value="MouseButtons"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE962;" /></Trigger>
+                        <Trigger Property="Tag" Value="GamepadStats"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE7FC;" /></Trigger>
+                        <Trigger Property="Tag" Value="DataTools"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE74E;" /></Trigger>
+                        <Trigger Property="Tag" Value="Settings"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE713;" /></Trigger>
+                        <Trigger Property="Tag" Value="Privacy"><Setter TargetName="NavigationGlyph" Property="Text" Value="&#xE72E;" /></Trigger>
+                        <EventTrigger RoutedEvent="PreviewMouseDown">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="NavigationChrome"
+                                                     Storyboard.TargetProperty="Opacity"
+                                                     To="0.7" Duration="0:0:0" />
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="PreviewMouseUp">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="NavigationChrome"
+                                                     Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0" />
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="MouseLeave">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="NavigationChrome"
+                                                     Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0" />
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="NavigationChrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="NavigationChrome" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="NavigationChrome" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NavigationTabControlStyle" TargetType="TabControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource NavigationTabItemStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="74" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="26,6,0,0"
+                                Padding="4" Background="{DynamicResource NavigationSurface}"
+                                CornerRadius="13" Effect="{x:Null}">
+                            <StackPanel Orientation="Horizontal" IsItemsHost="True"
+                                        KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </Border>
+                        <Border Grid.Row="1" Margin="26,0,20,0" Background="Transparent">
+                            <AdornerDecorator>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                                  TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
+                                                  TextElement.FontWeight="Normal" />
+                            </AdornerDecorator>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

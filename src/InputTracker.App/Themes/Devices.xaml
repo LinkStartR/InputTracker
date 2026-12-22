@@ -1,0 +1,204 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:InputTracker">
+    <DataTemplate x:Key="StatisticsDevice">
+        <DockPanel>
+            <Ellipse x:Name="StatusDot" Width="8" Height="8" Margin="0,0,8,0"
+                     VerticalAlignment="Center" Fill="#9299A2" ToolTip="离线" />
+            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                <Setter TargetName="StatusDot" Property="Fill" Value="#21AE69" />
+                <Setter TargetName="StatusDot" Property="ToolTip" Value="在线" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceId}" Value="{x:Null}">
+                <Setter TargetName="StatusDot" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+    <Style x:Key="PhysicalKeyboard" TargetType="ItemsControl">
+        <Setter Property="Width" Value="1208" />
+        <Setter Property="Height" Value="332" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <DataTemplate x:Key="KeyboardKeyTemplate">
+        <Border Width="{Binding Width}" Height="{Binding Height}"
+                Padding="2" CornerRadius="7"
+                BorderThickness="1,1,1,3"
+                AutomationProperties.Name="{Binding AccessibleLabel}" ToolTip="{Binding AccessibleLabel}" ToolTipService.InitialShowDelay="100">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource HeatmapLevel0Brush}" />
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="1"><Setter Property="Background" Value="{DynamicResource HeatmapLevel1Brush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="2"><Setter Property="Background" Value="{DynamicResource HeatmapLevel2Brush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="3"><Setter Property="Background" Value="{DynamicResource HeatmapLevel3Brush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="4"><Setter Property="Background" Value="{DynamicResource HeatmapLevel4Brush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="5"><Setter Property="Background" Value="{DynamicResource HeatmapLevel5Brush}" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Border.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource HeatmapLevel0TextBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="1"><Setter Property="Foreground" Value="{DynamicResource HeatmapLevel1TextBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="2"><Setter Property="Foreground" Value="{DynamicResource HeatmapLevel2TextBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="3"><Setter Property="Foreground" Value="{DynamicResource HeatmapLevel3TextBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="4"><Setter Property="Foreground" Value="{DynamicResource HeatmapLevel4TextBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding HeatLevel}" Value="5"><Setter Property="Foreground" Value="{DynamicResource HeatmapLevel5TextBrush}" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Resources>
+            <StackPanel VerticalAlignment="Center">
+                <Viewbox StretchDirection="DownOnly" MaxHeight="22" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding Label}" FontSize="16" FontWeight="SemiBold" />
+                </Viewbox>
+                <Viewbox x:Name="KeyCount" StretchDirection="DownOnly" MaxHeight="17">
+                    <TextBlock Text="{Binding CountText}" FontSize="13" />
+                </Viewbox>
+            </StackPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="Labels">
+                <Setter TargetName="KeyCount" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GamepadHeatmapPositionTemplate">
+        <!-- The position fixes the centre. The visible cap is also the tooltip target. -->
+        <Grid Width="32" Height="32">
+            <Grid x:Name="Cap" Margin="-20" Width="40" Height="40"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  ToolTip="{Binding AccessibleLabel}" ToolTipService.InitialShowDelay="100"
+                  AutomationProperties.Name="{Binding AccessibleLabel}">
+                <Grid x:Name="Socket">
+                    <Ellipse Margin="-9,-6,-9,-12">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#9F182532" Offset="0.58" />
+                                <GradientStop Color="#00182532" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <Ellipse Margin="-4,-3,-4,-5" Stroke="#94A6B6" StrokeThickness="1.5" Fill="#111B29" />
+                    <Ellipse Margin="-1,0,-1,-2" Stroke="#76889D" StrokeThickness="1.5" />
+                </Grid>
+                <Ellipse x:Name="HeatSpot" StrokeThickness="1.5">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource SubtleBackgroundBrush}" />
+                            <Setter Property="Stroke" Value="{DynamicResource BorderBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HeatLevel}" Value="0"><Setter Property="Fill" Value="{DynamicResource HeatmapLevel0Brush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding HeatLevel}" Value="1"><Setter Property="Fill" Value="{DynamicResource HeatmapLevel1Brush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding HeatLevel}" Value="2"><Setter Property="Fill" Value="{DynamicResource HeatmapLevel2Brush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding HeatLevel}" Value="3"><Setter Property="Fill" Value="{DynamicResource HeatmapLevel3Brush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding HeatLevel}" Value="4"><Setter Property="Fill" Value="{DynamicResource HeatmapLevel4Brush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Support}" Value="Supported">
+                                    <Setter Property="Stroke" Value="#80E2F6FF" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Support}" Value="Unknown">
+                                    <Setter Property="Fill" Value="#273343" />
+                                    <Setter Property="Stroke" Value="#9DB5CB" />
+                                    <Setter Property="StrokeDashArray" Value="2,2" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Support}" Value="Unsupported">
+                                    <Setter Property="Fill" Value="#556475" />
+                                    <Setter Property="Stroke" Value="#748292" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <Rectangle x:Name="FlatCap" Visibility="Collapsed" RadiusX="5" RadiusY="5"
+                           Fill="{Binding Fill, ElementName=HeatSpot}"
+                           Stroke="{Binding Stroke, ElementName=HeatSpot}"
+                           StrokeDashArray="{Binding StrokeDashArray, ElementName=HeatSpot}" />
+                <Border x:Name="Finish" CornerRadius="25">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0.43,0" EndPoint="0.57,1">
+                            <GradientStop Color="#70FFFFFF" Offset="0" />
+                            <GradientStop Color="#18FFFFFF" Offset="0.28" />
+                            <GradientStop Color="#00FFFFFF" Offset="0.58" />
+                            <GradientStop Color="#3014263F" Offset="0.92" />
+                            <GradientStop Color="#5714263F" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <TextBlock x:Name="Legend" Text="{Binding DisplayLabel}" FontSize="23" FontWeight="Bold"
+                           FontFamily="Segoe UI, Segoe UI Symbol" Foreground="#EAF7FF"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Border x:Name="Unavailable" Width="15" Height="15" CornerRadius="8" Margin="0,-5,-5,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Background="#E8EFF8" Visibility="Collapsed">
+                    <Path Data="M4,4 L11,11 M4,11 L11,4" Stroke="#273343" StrokeThickness="2" />
+                </Border>
+            </Grid>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Group}" Value="系统键">
+                <Setter TargetName="Cap" Property="Width" Value="28" />
+                <Setter TargetName="Cap" Property="Height" Value="28" />
+                <Setter TargetName="Legend" Property="FontSize" Value="16" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="摇杆按下">
+                <Setter TargetName="Socket" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Cap" Property="Width" Value="48" />
+                <Setter TargetName="Cap" Property="Height" Value="48" />
+                <Setter TargetName="Legend" Property="FontSize" Value="19" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="方向键">
+                <Setter TargetName="Cap" Property="Width" Value="26" />
+                <Setter TargetName="Cap" Property="Height" Value="26" />
+                <Setter TargetName="FlatCap" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="扳机键">
+                <Setter TargetName="Cap" Property="Width" Value="54" />
+                <Setter TargetName="Cap" Property="Height" Value="22" />
+                <Setter TargetName="FlatCap" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="肩键">
+                <Setter TargetName="Cap" Property="Width" Value="60" />
+                <Setter TargetName="Cap" Property="Height" Value="22" />
+                <Setter TargetName="FlatCap" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <Trigger SourceName="FlatCap" Property="Visibility" Value="Visible">
+                <Setter TargetName="Socket" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="HeatSpot" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Finish" Property="CornerRadius" Value="5" />
+                <Setter TargetName="Legend" Property="FontSize" Value="16" />
+            </Trigger>
+            <DataTrigger Binding="{Binding HeatLevel}" Value="0"><Setter TargetName="Legend" Property="Foreground" Value="{DynamicResource HeatmapLevel0TextBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding HeatLevel}" Value="1"><Setter TargetName="Legend" Property="Foreground" Value="{DynamicResource HeatmapLevel1TextBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding HeatLevel}" Value="2"><Setter TargetName="Legend" Property="Foreground" Value="{DynamicResource HeatmapLevel2TextBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding HeatLevel}" Value="3"><Setter TargetName="Legend" Property="Foreground" Value="{DynamicResource HeatmapLevel3TextBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding HeatLevel}" Value="4"><Setter TargetName="Legend" Property="Foreground" Value="{DynamicResource HeatmapLevel4TextBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding Support}" Value="Unsupported">
+                <Setter TargetName="Legend" Property="Opacity" Value="0.8" />
+                <Setter TargetName="Unavailable" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <Trigger SourceName="Cap" Property="IsMouseOver" Value="True">
+                <Setter TargetName="Finish" Property="BorderThickness" Value="2" />
+                <Setter TargetName="Finish" Property="BorderBrush" Value="#9AE4FF" />
+            </Trigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+</ResourceDictionary>

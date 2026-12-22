@@ -24,12 +24,16 @@ public sealed class RawInputParserTests
         Assert.Equal(123, input.Timestamp);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(0xFF)]
-    public void KeyboardRejectsMissingAndOverrunScanCodes(ushort makeCode)
+    [Fact]
+    public void MissingScanCodeIsSkippedAndOverrunIsNotAKey()
     {
-        Assert.False(RawInputParser.TryKeyboard(1, makeCode, 0, 1, out _));
+        Assert.False(RawInputParser.TryKeyboard(1, 0, 0, 1, out _));
+        Assert.True(RawInputParser.TryKeyboard(2, 0xFF, 0, 12, out var boundary));
+        Assert.Equal(IngressEventKind.KeyboardOverrun, boundary.Kind);
+        Assert.Equal(new nint(2), boundary.DeviceHandle);
+        Assert.Equal(12, boundary.Timestamp);
+        Assert.True(RawInputParser.TryKeyboard(2, 30, 0, 13, out var next));
+        Assert.Equal(IngressEventKind.Keyboard, next.Kind);
     }
 
     [Fact]

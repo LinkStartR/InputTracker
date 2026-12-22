@@ -1,0 +1,83 @@
+<UserControl x:Class="InputTracker.KeyboardPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:InputTracker"
+            Foreground="{DynamicResource PrimaryTextBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="2,2,6,16">
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="键盘统计" />
+                            <TextBlock x:Name="KeyboardSummary" Margin="0,8,16,0"
+                                       Text="暂无按键记录" FontSize="16" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Width="360">
+                            <ComboBox x:Name="KeyboardDeviceSelector"
+                                      ItemTemplate="{StaticResource StatisticsDevice}" TextSearch.TextPath="DisplayName" SelectedValuePath="DeviceId"
+                                      SelectionChanged="QuerySelection_Changed" />
+                            <local:DeviceAliasPopup x:Name="KeyboardRenamePopup" Margin="0,8,0,0" HorizontalAlignment="Right">
+                                <local:DeviceAliasPopup.Style><Style TargetType="local:DeviceAliasPopup"><Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=KeyboardDeviceSelector}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers></Style></local:DeviceAliasPopup.Style>
+                            </local:DeviceAliasPopup>
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" Text="低" ToolTip="颜色由左向右表示使用频率从低到高。" FontSize="13"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <WrapPanel Grid.Column="1" Margin="8,0,0,0">
+                            <Border Width="30" Height="10" Margin="0,0,3,0" Background="{DynamicResource HeatmapLevel0Brush}" CornerRadius="3" />
+                            <Border Width="30" Height="10" Margin="0,0,3,0" Background="{DynamicResource HeatmapLevel1Brush}" CornerRadius="3" />
+                            <Border Width="30" Height="10" Margin="0,0,3,0" Background="{DynamicResource HeatmapLevel2Brush}" CornerRadius="3" />
+                            <Border Width="30" Height="10" Margin="0,0,3,0" Background="{DynamicResource HeatmapLevel3Brush}" CornerRadius="3" />
+                            <Border Width="30" Height="10" Margin="0,0,3,0" Background="{DynamicResource HeatmapLevel4Brush}" CornerRadius="3" />
+                            <Border Width="30" Height="10" Margin="0,0,8,0" Background="{DynamicResource HeatmapLevel5Brush}" CornerRadius="3" />
+                            <TextBlock Margin="0,-3,0,0" Text="高" FontSize="13"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </WrapPanel>
+                    </Grid>
+                    <Border Margin="0,14,0,0"
+                            Padding="9"
+                            Background="{DynamicResource SubtleBackgroundBrush}"
+                            CornerRadius="12">
+                        <Viewbox Margin="10" Stretch="Uniform" StretchDirection="DownOnly">
+                            <ItemsControl x:Name="HeatmapItems" Style="{StaticResource PhysicalKeyboard}"
+                                          ItemTemplate="{StaticResource KeyboardKeyTemplate}" />
+                        </Viewbox>
+                    </Border>
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=OtherHeatmapItems}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Margin="0,14,0,0" Text="其他按键" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,4,0,10"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="未识别的按键以编号显示。" />
+                        <ItemsControl x:Name="OtherHeatmapItems" ItemTemplate="{StaticResource KeyboardKeyTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

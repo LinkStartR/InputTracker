@@ -1,14 +1,20 @@
 using System.Threading.Channels;
+using InputTracker.Input.Win32;
 
 namespace InputTracker.Input;
 
 internal enum IngressEventKind : byte
 {
     Keyboard,
+    KeyboardOverrun,
     Mouse,
+    Gamepad,
+    GamepadStatus,
+    GamepadBarrier,
     DeviceArrived,
     DeviceRemoved,
-    Boundary
+    Boundary,
+    KeyboardMouseSnapshot
 }
 
 internal readonly record struct InputIngressEvent(
@@ -25,10 +31,19 @@ internal readonly record struct InputIngressEvent(
     MouseButtonChanges ButtonChanges = MouseButtonChanges.None,
     short VerticalWheelDelta = 0,
     short HorizontalWheelDelta = 0,
+    GamepadControlId GamepadControl = default,
+    int GamepadValue = 0,
+    bool GamepadBaseline = false,
+    bool GamepadCaptureEnabled = false,
+    int? GamepadLogicalMinimum = null,
+    int? GamepadLogicalMaximum = null,
+    GamepadCaptureStatus GamepadStatus = GamepadCaptureStatus.Ready,
+    string? GamepadError = null,
     RawDeviceKind DeviceKind = RawDeviceKind.Unknown,
     AggregationBoundaryKind BoundaryKind = AggregationBoundaryKind.Paused,
     PauseReason PauseReasons = PauseReason.None,
-    TaskCompletionSource<bool>? Barrier = null);
+    TaskCompletionSource<bool>? Barrier = null,
+    IReadOnlyDictionary<nint, RawDeviceKind>? ConnectedDevices = null);
 
 internal readonly record struct SequencedIngressEvent(long Sequence, InputIngressEvent Input);
 
@@ -123,7 +138,8 @@ internal readonly record struct RawDeviceMetadata(
     RawDeviceKind Kind,
     string? InterfacePath,
     string? HardwareSummary,
-    DeviceIdentityConfidence Confidence);
+    DeviceIdentityConfidence Confidence,
+    RawDeviceIdentityObservation? Identity = null);
 
 internal sealed class InputWorker
 {
@@ -131,6 +147,7 @@ internal sealed class InputWorker
     private readonly InputPipelineCounters _counters;
     private readonly IInputEventSink _sink;
     private readonly IRawDeviceInfoProvider _deviceInfo;
+    private readonly IRawDeviceIdentityObserver _identityObserver;
     private readonly RawDeviceRegistry _devices = new();
     private readonly HashSet<PressedKey> _pressedKeys = [];
     private readonly Func<Exception, ValueTask> _onFault;
@@ -145,12 +162,14 @@ internal sealed class InputWorker
         IInputEventSink sink,
         IRawDeviceInfoProvider deviceInfo,
         Func<Exception, ValueTask> onFault,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IRawDeviceIdentityObserver? identityObserver = null)
     {
         _queue = queue;
         _counters = counters;
         _sink = sink;
         _deviceInfo = deviceInfo;
+        _identityObserver = identityObserver ?? NullRawDeviceIdentityObserver.Instance;
         _onFault = onFault;
         _cancellationToken = cancellationToken;
     }
@@ -211,6 +230,19 @@ internal sealed class InputWorker
     {
         switch (input.Kind)
         {
+            case IngressEventKind.KeyboardMouseSnapshot:
+            {
+                // No removal notifications arrive while paused. Keep unchanged runtime IDs.
+                var connected = input.ConnectedDevices ?? throw new InvalidDataException("Missing device snapshot.");
+                foreach (var device in _devices.RemoveMissingKeyboardsAndMice(connected))
+                {
+                    await WriteAsync(CapturedInput.FromDeviceChange(new DeviceChangeEvent(
+                        DeviceChangeKind.Removed, device, input.Timestamp))).ConfigureAwait(false);
+                }
+                foreach (var (handle, kind) in connected)
+                    await ResolveAsync(handle, kind, input.Timestamp).ConfigureAwait(false);
+                break;
+            }
             case IngressEventKind.DeviceArrived:
             {
                 if (input.DeviceHandle == 0)
@@ -218,13 +250,15 @@ internal sealed class InputWorker
                     break;
                 }
 
-                RawDeviceMetadata metadata = _deviceInfo.Query(input.DeviceHandle, input.DeviceKind);
-                InputDeviceDescriptor descriptor = _devices.Arrive(
-                    input.DeviceHandle,
-                    metadata,
-                    out bool created);
+                RawDeviceMetadata metadata = default;
+                InputDeviceDescriptor descriptor = _devices.Resolve(input.DeviceHandle, () =>
+                {
+                    metadata = _deviceInfo.Query(input.DeviceHandle, input.DeviceKind);
+                    return metadata;
+                }, out bool created);
                 if (created)
                 {
+                    await ObserveIdentityAsync(descriptor, metadata).ConfigureAwait(false);
                     await WriteAsync(CapturedInput.FromDeviceChange(new DeviceChangeEvent(
                         DeviceChangeKind.Arrived,
                         descriptor,
@@ -246,12 +280,21 @@ internal sealed class InputWorker
                     input.Timestamp))).ConfigureAwait(false);
                 break;
             }
+            case IngressEventKind.KeyboardOverrun:
             case IngressEventKind.Keyboard:
             {
                 InputDeviceDescriptor descriptor = await ResolveAsync(
                     input.DeviceHandle,
                     RawDeviceKind.Keyboard,
                     input.Timestamp).ConfigureAwait(false);
+                if (input.Kind == IngressEventKind.KeyboardOverrun)
+                {
+                    // A release may have been lost. Only settle keys on this keyboard.
+                    await WriteBoundaryForDeviceAsync(descriptor.RuntimeId,
+                        AggregationBoundaryKind.KeyboardOverrun, input.Timestamp).ConfigureAwait(false);
+                    break;
+                }
+
                 var pressed = new PressedKey(descriptor.RuntimeId, input.MakeCode, input.KeyPrefix);
                 bool isTransition = input.KeyTransition == PhysicalKeyTransition.Down
                     ? _pressedKeys.Add(pressed)
@@ -286,6 +329,46 @@ internal sealed class InputWorker
                     input.Timestamp))).ConfigureAwait(false);
                 break;
             }
+            case IngressEventKind.Gamepad:
+            {
+                InputDeviceDescriptor descriptor = await ResolveAsync(
+                    input.DeviceHandle,
+                    RawDeviceKind.Gamepad,
+                    input.Timestamp).ConfigureAwait(false);
+                await WriteAsync(CapturedInput.FromGamepad(new GamepadControlEvent(
+                    descriptor.RuntimeId,
+                    input.GamepadControl,
+                    input.GamepadValue,
+                    input.Timestamp,
+                    input.GamepadBaseline,
+                    input.GamepadLogicalMinimum,
+                    input.GamepadLogicalMaximum))).ConfigureAwait(false);
+                break;
+            }
+            case IngressEventKind.GamepadStatus:
+            {
+                InputDeviceDescriptor descriptor = await ResolveAsync(
+                    input.DeviceHandle,
+                    RawDeviceKind.Gamepad,
+                    input.Timestamp).ConfigureAwait(false);
+                await WriteAsync(CapturedInput.FromGamepadStatus(new GamepadInputStatusEvent(
+                    descriptor.RuntimeId,
+                    input.GamepadStatus,
+                    input.GamepadError,
+                    input.Timestamp))).ConfigureAwait(false);
+                break;
+            }
+            case IngressEventKind.GamepadBarrier:
+            {
+                if (!input.GamepadCaptureEnabled)
+                {
+                    await RemoveGamepadDevicesAsync(input.Timestamp).ConfigureAwait(false);
+                }
+
+                input.Barrier?.TrySetResult(true);
+                _counters.SinkAcknowledged();
+                break;
+            }
             case IngressEventKind.Boundary:
             {
                 _pressedKeys.Clear();
@@ -294,6 +377,11 @@ internal sealed class InputWorker
                     RuntimeDeviceId.Unattributed,
                     input.PauseReasons,
                     input.Timestamp))).ConfigureAwait(false);
+                if (input.BoundaryKind == AggregationBoundaryKind.Paused)
+                {
+                    await RemoveGamepadDevicesAsync(input.Timestamp).ConfigureAwait(false);
+                }
+
                 input.Barrier?.TrySetResult(true);
                 break;
             }
@@ -307,12 +395,15 @@ internal sealed class InputWorker
         RawDeviceKind kind,
         long timestamp)
     {
-        InputDeviceDescriptor descriptor = _devices.Resolve(
-            handle,
-            () => _deviceInfo.Query(handle, kind),
-            out bool created);
+        RawDeviceMetadata metadata = default;
+        InputDeviceDescriptor descriptor = _devices.Resolve(handle, () =>
+        {
+            metadata = _deviceInfo.Query(handle, kind);
+            return metadata;
+        }, out bool created);
         if (created)
         {
+            await ObserveIdentityAsync(descriptor, metadata).ConfigureAwait(false);
             await WriteAsync(CapturedInput.FromDeviceChange(new DeviceChangeEvent(
                 DeviceChangeKind.Arrived,
                 descriptor,
@@ -321,6 +412,11 @@ internal sealed class InputWorker
 
         return descriptor;
     }
+
+    private ValueTask ObserveIdentityAsync(InputDeviceDescriptor descriptor, RawDeviceMetadata metadata) =>
+        metadata.Identity is { } identity
+            ? _identityObserver.ObserveAsync(descriptor.RuntimeId, identity, _cancellationToken)
+            : ValueTask.CompletedTask;
 
     private async ValueTask WriteBoundaryForDeviceAsync(
         RuntimeDeviceId deviceId,
@@ -333,6 +429,21 @@ internal sealed class InputWorker
             deviceId,
             PauseReason.None,
             timestamp))).ConfigureAwait(false);
+    }
+
+    private async ValueTask RemoveGamepadDevicesAsync(long timestamp)
+    {
+        foreach (InputDeviceDescriptor descriptor in _devices.RemoveKind(RawDeviceKind.Gamepad))
+        {
+            await WriteBoundaryForDeviceAsync(
+                descriptor.RuntimeId,
+                AggregationBoundaryKind.DeviceRemoved,
+                timestamp).ConfigureAwait(false);
+            await WriteAsync(CapturedInput.FromDeviceChange(new DeviceChangeEvent(
+                DeviceChangeKind.Removed,
+                descriptor,
+                timestamp))).ConfigureAwait(false);
+        }
     }
 
     private async ValueTask WriteAsync(CapturedInput input)
